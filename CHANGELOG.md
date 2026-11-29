@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+- 新增 `HARVEST_BILLING_ACCOUNT`（阿里云 AccountId / 腾讯云 UIN）：栈把 `billing_account`
+  渲染进 `sources.d/source.toml`，供独立的 `cost` 子命令使用；空 = 不渲染（资产照常采，
+  成本不可用）。`dev/tests/harvest-config.test.sh` 增加账单账号与非法值拒绝用例。
+- **新增成本入库（`cost` profile）：账单采集 + 入账自己带调度，不再需要外部 cron。**
+  - `harvest`（`run --cost`）每 `COST_RUN_INTERVAL`（默认 6h）保证「上一个自然月」已采集；
+    **同一个 `harvest` 容器/进程**，不另起容器。`cost-ingest`（`wist-cost watch`）每
+    `COST_SCAN_INTERVAL_SECS` 扫 manifest 入账；`cost-migrate` 一次性建表；`cost-pg` 是
+    **独立**的 PG（命名卷 `cost-pg-data`，可从 manifest 重灌）。
+  - 两个业务容器跑 `999:999`（与 `harvest` 共享 `harvest-run/state`，属组只能对一个 uid）；
+    `cost-ingest` 只读挂采集区。账单采集没配 `billing_account` 时会自己停掉，只打一行日志。
+  - 默认**不启用**：站点在 `sys_value.yml` 写 `COMPOSE_PROFILES: cost`，且需
+    `HARVEST_ENABLED=true` + `HARVEST_BILLING_ACCOUNT` 非空。
+  - 新变量：`COST_TAG`、`COST_RUN_INTERVAL`、`COST_SCAN_INTERVAL_SECS`、`COST_PG_*`。
+  - 新门禁：`dev/tests/cost-config.test.sh`。
+
 ## [0.19.22-alpha] - 2026-11-29
 
 **资产清单下线：网关不再提供 `/software` 端点与页面，软件资产统一在计算区 field 看。**

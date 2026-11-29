@@ -154,6 +154,11 @@ else
   else
     no "harvest.toml 的 enabled 不是 true"
   fi
+  if grep -qE '^billing_account = ' "${SOURCE_TOML}"; then
+    no "未配置 HARVEST_BILLING_ACCOUNT 却渲染出了 billing_account"
+  else
+    ok "未配置账单账号时不渲染 billing_account"
+  fi
   if grep -qE '^\[gateway\]$' "${SERVICE_TOML}"; then
     ok "harvest.toml 有 [gateway] 段（网关工作授权）"
   else
@@ -231,6 +236,32 @@ else
   fi
 fi
 
+echo "②c 账单账号：配置后渲染 billing_account（只有 cost 用）"
+if prep HARVEST_ENABLED=true HARVEST_VENDOR=ALIYUN HARVEST_SOURCE_CODE=aliyun-prod \
+  HARVEST_BILLING_ACCOUNT=1726085222517621; then
+  ok "备料成功（带账单账号）"
+else
+  no "备料失败（带账单账号）：$(tail -3 "${TMP}/prep.log")"
+fi
+if [ "$(jstr harvest_billing_account)" = "1726085222517621" ]; then
+  ok "render 值里有账单账号"
+else
+  no "harvest_billing_account 不对：$(jstr harvest_billing_account)"
+fi
+render_tpls
+render_rc=$?
+if [ "${render_rc}" -eq 2 ]; then
+  echo "  skip 未安装 gx：跳过账单渲染断言"
+elif [ "${render_rc}" -ne 0 ]; then
+  no "gx tpl 渲染失败（带账单账号）"
+else
+  if grep -qE '^billing_account = "1726085222517621"$' "${SOURCE_TOML}"; then
+    ok "渲染出了 billing_account"
+  else
+    no "没有渲染出 billing_account"
+  fi
+fi
+
 echo "③ 地域列表：逗号分隔 → TOML 数组字面量"
 prep HARVEST_ENABLED=true HARVEST_REGIONS="ap-guangzhou, ap-shanghai"
 if [ "$(jstr harvest_regions_literal)" = '["ap-guangzhou", "ap-shanghai"]' ]; then
@@ -260,6 +291,11 @@ if prep HARVEST_ENABLED=false HARVEST_VENDOR=ALIYUN; then
   ok "未启用时允许先选厂商、暂不改 source_code（不卡 localize）"
 else
   no "未启用时换个厂商竟然把 localize 打死了"
+fi
+if prep HARVEST_ENABLED=true HARVEST_BILLING_ACCOUNT='bad value'; then
+  no "非法 HARVEST_BILLING_ACCOUNT 竟然通过了"
+else
+  ok "非法 HARVEST_BILLING_ACCOUNT 被拒绝"
 fi
 
 # 采集是**可选服务**：未启用时不能让缺域名把整栈 localize 打死；启用时又必须当场拦住

@@ -105,6 +105,8 @@ system:
   value: tencent-cloud-prod
 - name: HARVEST_VENDOR
   value: TENCENT_CLOUD
+- name: HARVEST_BILLING_ACCOUNT
+  value: ''
 - name: HARVEST_ENABLED
   value: 'true'
 - name: HARVEST_GATEWAY_ENDPOINT
@@ -123,3 +125,19 @@ system:
   value: '300'
 - name: COMPOSE_PROFILES
   value: ''
+- name: COST_TAG
+  value: v0.3.0-alpha
+- name: COST_RUN_INTERVAL
+  value: 6h
+- name: COST_SCAN_INTERVAL_SECS
+  value: '300'
+- name: COST_PG_REGISTRY
+  value: docker.io/library
+- name: COST_PG_IMAGE_TAG
+  value: '16.16'
+- name: COST_PG_DB
+  value: wist_cost
+- name: COST_PG_USER
+  value: wist_cost
+- name: COST_PG_PASSWORD
+  value: cost-dev-only

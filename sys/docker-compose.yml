@@ -368,6 +368,11 @@ services:
       - "${HARVEST_RUN_AT}"
       - "--jitter"
       - "${HARVEST_JITTER_SECONDS}s"
+      # 账单在**同一进程**里（`--cost`）：没配 `billing_account` 时它自己停掉，
+      # 只多一行日志——所以无条件传，不需要为成本再开一个容器。
+      - "--cost"
+      - "--cost-interval"
+      - "${COST_RUN_INTERVAL}"
     environment:
       TZ: ${TZ}
     volumes:
@@ -388,6 +393,85 @@ services:
       timeout: 15s
       retries: 3
       start_period: 20s
+
+  # ── 成本入库（可选：`cost` profile）──
+  #
+  # 账单采集**不在**这里：它在 `harvest` 容器里（`run --cost` 同一进程），
+  # 因为拉账单需要的云凭据/厂商适配器本来就在 harvest 那侧。
+  # 这里只有“入库”需求引入的三个东西：一台独立 PG、一次性的 migrate、常驻的 ingest。
+  #
+  # 为什么用 profile：多数网关栈不需要成本库（要一台 PG + 一个容器），
+  # 用 `COMPOSE_PROFILES=cost` 显式开启，避免给每个站点默认加一套无关的存储。
+  cost-pg:
+    profiles: ["cost"]
+    container_name: wist-gateway-stack-cost-pg
+    image: ${COST_PG_REGISTRY}/postgres:${COST_PG_IMAGE_TAG}
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${COST_PG_DB}
+      POSTGRES_USER: ${COST_PG_USER}
+      POSTGRES_PASSWORD: ${COST_PG_PASSWORD}
+      TZ: ${TZ}
+    volumes:
+      # 命名卷：不入 bind、不受 `gops sys perms` 管理。成本库可以从 manifest 重灌，
+      # 所以丢卷是可恢复事故，不是一个不能接受的故障。
+      - cost-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${COST_PG_USER} -d ${COST_PG_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # 一次性：建表 / 升级 schema（幂等）。与 `wparse-run-init` 同一形状（跑完退出）。
+  cost-migrate:
+    profiles: ["cost"]
+    container_name: wist-gateway-stack-cost-migrate
+    image: ${WIST_SPC}/wist-cost:${COST_TAG}
+    logging: *default-logging
+    restart: "no"
+    user: "999:999"
+    depends_on:
+      cost-pg:
+        condition: service_healthy
+    command: ["migrate"]
+    environment:
+      WIST_COST_DATABASE_URL: "postgres://${COST_PG_USER}:${COST_PG_PASSWORD}@cost-pg:5432/${COST_PG_DB}"
+      TZ: ${TZ}
+
+  # 常驻：扫对象根下的 manifest 并入账（幂等；重启安全）。
+  # 跑 999:999 而不是镜像默认的 10001：它要读 `harvest`（999）写的 `harvest-run/state`，
+  # 宿主的属组只能对一个 uid —— 同一栈的共享目录就统一挂 999。
+  cost-ingest:
+    profiles: ["cost"]
+    container_name: wist-gateway-stack-cost-ingest
+    image: ${WIST_SPC}/wist-cost:${COST_TAG}
+    logging: *default-logging
+    restart: unless-stopped
+    user: "999:999"
+    depends_on:
+      cost-migrate:
+        condition: service_completed_successfully
+    command:
+      - "watch"
+      - "--objects-root"
+      - "/var/lib/wist-harvest/state/cost"
+      - "--interval-secs"
+      - "${COST_SCAN_INTERVAL_SECS}"
+    environment:
+      WIST_COST_DATABASE_URL: "postgres://${COST_PG_USER}:${COST_PG_PASSWORD}@cost-pg:5432/${COST_PG_DB}"
+      TZ: ${TZ}
+    volumes:
+      # 只读：成本入库从来不写采集区的任何东西（写的是 PG）。
+      - ${HARVEST_RUN_DIR}/state:/var/lib/wist-harvest/state:ro
+    healthcheck:
+      # healthz 同时验证：对象根可读 + PG 可达 + schema 已初始化 + 能数出行数。
+      test: ["CMD", "/usr/local/bin/wist-cost", "healthz",
+             "--objects-root", "/var/lib/wist-harvest/state/cost"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
 
   # ── 控制面后端 ──
   gateway:
@@ -487,4 +571,9 @@ volumes:
   # 由 wparse-run-init 在容器内保持 999:999 / 目录 2770 / token 0600。
   wparse-run:
     name: wist-gateway-stack-wparse-run
+    driver: local
+  # 成本库（`cost` profile）。命名卷的理由同 wparse-run：不进 bind、不需要 perms 对齐，
+  # 且这个库本来就可以从 manifest 重灌。
+  cost-pg-data:
+    name: wist-gateway-stack-cost-pg-data
     driver: local

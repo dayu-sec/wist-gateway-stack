@@ -473,7 +473,44 @@ gops run diagnose     # 渲染后的 compose 配置：排查变量/端口/挂载
 ```yaml
 HARVEST_VENDOR: ALIYUN
 HARVEST_SOURCE_CODE: aliyun-prod
+# 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：只有 cost 子命令用
+HARVEST_BILLING_ACCOUNT: "1726085222517621"
 ```
+
+**成本入库是可选服务（`cost` profile）**，与资产采集平行、互不影响：
+
+```bash
+# 站点覆盖里开启（本地默认关闭：多一台 PG + 两个容器）
+#   COMPOSE_PROFILES: cost
+# 并且前置条件：HARVEST_ENABLED=true 且 HARVEST_BILLING_ACCOUNT 非空
+gops sys localize && gops run start
+```
+
+成本链路**只新增三个容器**（账单采集复用现有的 `harvest`）：
+
+| 服务 | 做什么 | 节奏 |
+| --- | --- | --- |
+| `harvest`（`run --cost`） | 资产快照 **+** 拉「上一个自然月」账单（同一进程） | 资产每天 / 账单每 `COST_RUN_INTERVAL`（默认 6h）查一次 |
+| `cost-ingest` | 扫对象根下的 manifest → 入账到 `cost-pg` | 每 `COST_SCAN_INTERVAL_SECS`（默认 300s） |
+| `cost-migrate` | 建表 / 升级 schema（幂等，一次性） | 栈启动时 |
+| `cost-pg` | 成本库（**独立一台 PG**，命名卷 `cost-pg-data`） | 常驻 |
+
+两条链路都是**幂等**的：同一个月重采是整段替换、同一份 manifest 重复入账是 `unchanged`，
+所以进程重启、库重灌都不会双计。产物仍落在 `<state_dir>/cost/{vendor}/{cost_basis}/{yyyy}/{MM}/`
+（宿主 `harvest-run/state/cost`），`cost-ingest` 只读挂它。
+
+手动补采某个具体月份（一次性，跑完退出）：
+
+```bash
+docker exec wist-gateway-stack-harvest /usr/local/bin/wist-harvest cost \
+  --config /etc/wist-harvest/harvest.toml \
+  --source /etc/wist-harvest/sources.d/source.toml \
+  --month 2026-10
+```
+
+回填历史月份 = 对每个月跑一次（外层循环）；同月重跑是替换语义，不会翻倍。
+`wist-cost` 与 `wist-harvest` 的 `vendor` 枚举必须同版：`ALIYUN` 需要 `wist-cost >= 0.3.0`，
+否则阿里云账单 manifest 会被旧消费方拒收。
 
 > 切换 `source_code` 等于换采集器身份：网关侧要给新的 `source_code` 重新授权
 > standing（旧账号的授权不会自动迁移）。

@@ -34,6 +34,20 @@ esac
 code="${HARVEST_SOURCE_CODE:-tencent-cloud-prod}"
 envr="${HARVEST_ENV_REF:-prod}"
 regions="${HARVEST_REGIONS:-auto}"
+# 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：只有 `cost` 子命令使用；
+# 空 = 不渲染 `billing_account`（资产照常采，成本不可用）。
+billing_account="${HARVEST_BILLING_ACCOUNT:-}"
+if [[ -n "${billing_account}" ]]; then
+  case "${billing_account}" in
+    *[!A-Za-z0-9_-]*)
+      echo "错误：HARVEST_BILLING_ACCOUNT 含非法字符：'${billing_account}'（只允许 [A-Za-z0-9_-]）" >&2
+      exit 1
+      ;;
+  esac
+  has_billing=true
+else
+  has_billing=false
+fi
 # 云厂商：决定 `vendor` 与凭据在 `.wist/sec-value.yml` 里的键名。
 # 一个网关只服务一个云账号；切换厂商必须同时换 `HARVEST_SOURCE_CODE`（下游身份）。
 vendor="${HARVEST_VENDOR:-TENCENT_CLOUD}"
@@ -150,6 +164,8 @@ cat >"${tmp}" <<JSON
   "harvest_cred_key_secret": "${cred_key_secret}",
   "harvest_cred_field_id": "${cred_field_id}",
   "harvest_cred_field_secret": "${cred_field_secret}",
+  "harvest_has_billing": ${has_billing},
+  "harvest_billing_account": "${billing_account}",
   "harvest_env_ref": "${envr}",
   "harvest_regions_literal": "${regions_json}",
   "harvest_gateway_endpoint": "${gateway_endpoint}",

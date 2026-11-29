@@ -1,0 +1,58 @@
+# Agent 一次性调查报告（wist-agentd ` IVSREP: ` 帧）独立 sink 分组。
+#
+# 与 agent-facts（事实摘要）/ agent-dsnap（原文快照）分开：报告是**按命令的一次性产物**，
+# 消费者是网关管理面（「主机 → 调查」页），不是资产目录、也不是日志流水。
+#
+# 落点约定：**不单独开目录** —— 报告与其它输出一起落在文件 sink 的默认目录：
+#   wparse 工作根 ./data/out_dat/agent-ivsrep.jsonl（连接器默认 base，本分组**不覆写**）
+#     → 宿主 data-plane-run/data/out_dat/
+#     → 网关容器 /data-plane/data/out_dat/（compose 只读挂载整棵 data/）
+#     → 网关 `[investigations] report_dir`（相对 `[data_plane] work_dir`）：**必须**配成 `data/out_dat`
+#
+# ⚠ `base` 是刻意省的（早期版本写 `./data/ivsrep/`）：改落点一定要同步改网关的
+#   `report_dir`（或 stack 的 `INVESTIGATION_REPORT_DIR`），两侧对不上时引擎照常出数、
+#   但「主机 → 调查」页永远是空的。`out_dat` 是混放目录（raw / parsed / ignore 等日志 JSON
+#   也在里面），网关读取端按「报告文件优先」排序，否则报告会被文件数/字节预算挤出。
+#
+# 一行 = 一条记录：帧信封（schema/agent/ts/seq）+ `body`（报告对象原样字符串，带 `command_id`）。
+# 网关按 `command_id` 去重、按**信封里的 `agent`** 归属（与内部接入端点同一条纪律）。
+#
+# 只落文件：报告不需要广播给中心，也不需要进网关库 —— 网关直接从目录读。
+[sink_group]
+name = "agent-ivsrep"
+oml = ["agent_uplink_ivsrep"]
+tags = ["biz:agent-ivsrep"]
+batch_size = 1
+batch_timeout_ms = 300
+
+[[sink_group.sinks]]
+name = "json-file"
+connect = "file_json_sink"
+tags = ["sink:json"]
+
+[sink_group.sinks.params]
+file = "agent-ivsrep.jsonl"
+# `max_rolls = 0`：**不轮转**。网关直接从 `data/out_dat` 读报告文件，轮转后名字会带
+# `.gz`/序号，「主机 → 调查」页就永远空（踩过）。
+# `max_size` 仍要给：轮转键按「成组」校验，只写 `max_rolls = 0` 不写阈值会被判非法配置
+# （`load sink route confs` + exit 300，整个 wparse 起不来）。
+max_size = "100MB"
+max_rolls = 0
+
+# ── 开发态：调查报告直接投本机 field 的证据服务 ───────────────────────
+# `agent_uplink_ivsrep` 的输出就是证据服务要的三字段 `{cust_id, cmd_id, content}`，
+# 所以不需要任何字段映射：`http_sink` 只负责 POST。
+[[sink_group.sinks]]
+name = "field-evidence"
+connect = "http_sink"
+drop_when_error = true
+tags = ["sink:evidence"]
+
+[sink_group.sinks.params]
+endpoint = "${FIELD_EVIDENCE_URL:http://host.docker.internal:6800}/internal/evidence"
+fmt = "json"
+batch_size = 1
+timeout_secs = 5
+
+[sink_group.sinks.params.headers]
+Content-Type = "application/json"

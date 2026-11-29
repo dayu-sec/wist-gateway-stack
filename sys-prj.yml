@@ -44,6 +44,10 @@ secrets:
 #   身份：`gops prj contract export/import`（或在栈根 `scripts/backup-gateway.sh`）
 #   内容：ARTIFACT_HOME + KNOWLEDGE_PATH（或现场投放 configs/gateway/knowledge/initial/）
 ignore:
+  # 开发态数据面（本机联调：在 `sys/data-plane` 种子上加三条投放到本机 field 的 sink）。
+  # 入库只为复现，但**不进交付包** —— 种子写死 field 地址会让新站点开箱往别人的 field 写。
+  # 发布包侧同由 `.gitattributes` 的 `sys/data-plane-dev export-ignore` 把住。
+  - sys/data-plane-dev
   # 栈根现场密钥文件：`WIST_GATEWAY_SEC_FILE` 默认指向 `.wist/sec-value.yml`（网关 admin token）。
   # 密钥绝不进交付包；默认模式靠 `.gitignore` 挡住，这条是 **`--full` 模式的护栏**。
   - .wist
@@ -68,6 +72,8 @@ protect:
   - .env
   - packages
   - data-plane-run
+  # 开发态数据面（入库但不进包；升级不覆盖、也不删 —— 它是联调用的，删了要重做）。
+  - sys/data-plane-dev
   # 采集器运行态（含客户端私钥与 spool）：升级不覆盖、也不删 —— 删了要重新接入。
   - harvest-run
   - dev/bin

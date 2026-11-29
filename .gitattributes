@@ -1,0 +1,8 @@
+# `git archive` 的属性：发布包（tag 触发的 release workflow 用 `git archive` 打包）
+# 只收**发布内容**。开发态 / 联调态即使入库，也不进交付包。
+#
+# `sys/data-plane-dev/` 是本机联调用的数据面（在 `sys/data-plane` 种子上加了三条投放到
+# 本机 field 的 sink）。它入库是为了让多人复现同一套联调环境，但**绝不进发布包**：
+# 种子里写死 field 地址会让新站点开箱往别人的 field 写（同 `sinks-no-field-delivery.test.sh`
+# 的门禁口径）。`gops sys package` 侧由 `sys-prj.yml` 的 `ignore:` 排除。
+sys/data-plane-dev export-ignore

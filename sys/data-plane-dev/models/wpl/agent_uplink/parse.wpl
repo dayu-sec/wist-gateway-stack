@@ -1,0 +1,99 @@
+// HostMetrics 主机指标；同包兼容通用 OBSFACT 事实帧。
+#[copy_event_parse(rule: "raw_log/raw_log"), tag(dev_vendor: "Wist Agent", dev_name: "Wist Agent")]
+package agent_uplink {
+
+    #[tag(dev_type: "主机指标", log_desc: "Agent 主机指标", log_type: "agent_uplink_metrics_frame")]
+    rule agent_uplink_metrics_frame {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+            ),
+            symbol(METRICS:),
+            // 这里只声明**数组**。`json(...)` 是原生反序列化：标量与嵌套字段（`metric/*`）
+            // 自动就位，OML 用 `read(metric/xxx)` 按路径取；但 `values` / `timestamps` 这类
+            // 数组不会被自动绑定，必须显式列在这里。
+            // 不逐字段列那 24 个标量：同一份字段集在 WPL 和 OML 各维护一遭，
+            // 正是 `mount`→`mountpoint` 那次静默漂移的来源。
+            json(
+                array@values,
+                array@timestamps,
+            )
+        )
+    }
+
+    #[tag(dev_type: "主机事实", log_desc: "Agent 主机事实", log_type: "agent_uplink_obs_fact")]
+    rule agent_uplink_obs_fact {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+            ),
+            symbol(OBSFACT:),
+            chars:body\0
+        )
+    }
+
+    #[tag(dev_type: "主机快照", log_desc: "Agent 数据快照", log_type: "agent_uplink_obs_dsnap")]
+    rule agent_uplink_obs_dsnap {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+            ),
+            symbol(DSNAP:),
+            chars:body\0
+        )
+    }
+
+    // 一次性调查的完整报告（agentd `investigate` 的 ` IVSREP: ` 帧）。
+    // 正文是 `Report::to_uplink_body` 的对象（带 `command_id`，与 ack 靠它 join），
+    // 这里**不拆字段**：与事实/快照同一条纪律 —— 数据面只搬契约对象，结构由消费者解析。
+    //
+    // `opt(chars)@command_id`：证据服务要的幂等键（`cmd_id`）无法从 `chars:body` 里取
+    // （OML 不能解 JSON，也没有子串/正则提取），所以由 agentd 在**信封**里多带一份
+    // `command_id`（`opt` = 旧 agentd 不带这个键时整条规则照常命中）。
+    // 另：不能用 `json(...)` 解正文 —— 那样 `body` 原文就没了，网关「主机 → 调查」页
+    // 读的正是 `body`。
+    #[tag(dev_type: "调查报告", log_desc: "Agent 一次性调查报告", log_type: "agent_uplink_ivsrep_frame")]
+    rule agent_uplink_ivsrep {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+                opt(chars)@command_id,
+            ),
+            symbol(IVSREP:),
+            chars:body\0
+        )
+    }
+
+    // 主机流记录（agentd ` FLOW: ` 帧）。正文是 `wist.host_flow/v1` 的一条窗口记录。
+    //
+    // 与事实/快照/报告同一条纪律：**不拆字段**。理由有二：
+    //   1. 形状只有一处定义（`wist-contracts::host_flow`），数据面再拆一遍必然漂；
+    //   2. 首版只需要“接住”：五元组/字节数的字段建模与落库是下一期（设计 §4 第②层）。
+    // 没有这条规则时，帧会被 `copy_event_parse` 兜到 `raw_log`（当路日志搬，占日志保留期）——
+    // 那才是真正的“静默丢”。
+    #[tag(dev_type: "主机流记录", log_desc: "Agent 主机流记录帧", log_type: "agent_uplink_flow")]
+    rule agent_uplink_flow {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+            ),
+            symbol(FLOW:),
+            chars:body\0
+        )
+    }
+}

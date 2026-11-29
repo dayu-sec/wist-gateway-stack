@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.22-alpha] - 2026-11-29
+
+**资产清单下线：网关不再提供 `/software` 端点与页面，软件资产统一在计算区 field 看。**
+
+### 变更（组件版本）
+
+- `GATEWAY_TAG` → `v0.61.0-alpha`：移除 `GET /api/v1/admin/software` 与
+  `GET /api/v1/admin/agents/{agent_id}/software`（**不兼容变更**），删除
+  `agent_software_inventory` 表（迁移 `0050` 自动 DROP，派生数据不丢事实源）。
+- `WEB_TAG` → `v0.48.0-alpha`：侧边栏「资产清单」页下线，旧书签 / 深链 `/software`
+  落回首页。升级后请到 field 页面看「按主机 / 按软件」两个视图。
+- 仍调用上述两个网关端点的外部脚本需改到 field 侧接口。
+
 ## [0.19.21-alpha] - 2026-11-28
 
 **数据面模型 1.2.0 → 1.3.0：` FLOW: ` 的规则/OML 改名，并给记录补上 `cust_id`。**

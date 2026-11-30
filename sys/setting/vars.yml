@@ -286,7 +286,7 @@ system:
   #    `toc_secretid`/`toc_secretkey`，阿里云 `ali_secretid`/`ali_secretkey`），
   #    以 :ro 挂进容器 —— **不进 compose 环境**，免得在 `docker inspect` 里裸奔。
   - name: HARVEST_TAG
-    value: v0.8.1-alpha
+    value: v0.9.0-alpha
   # 采集配置根（渲染物）：harvest.toml + sources.d/<source_code>.toml
   - name: HARVEST_CONFIG_DIR
     value: ./configs/harvest
@@ -304,7 +304,7 @@ system:
   # 未启用时不渲染可用数据源，允许先选厂商。
   - name: HARVEST_VENDOR
     value: TENCENT_CLOUD
-  # 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：**只有 `cost` 子命令使用**。
+  # 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：`cost` 子命令与 `run --cost` 都用。
   # 空 = 不渲染 `billing_account`：资产照常采，成本不可用。
   - name: HARVEST_BILLING_ACCOUNT
     value: ""
@@ -337,35 +337,15 @@ system:
   - name: HARVEST_JITTER_SECONDS
     value: "300"
   # 启用哪些 compose profile（逗号分隔；空 = 不启用任何可选服务）。
-  # **成本入库是可选服务**：`cost` = 启用 `cost-pg` / `cost-migrate` / `cost-ingest` 三个容器
-  # （账单采集复用 `harvest`（`--cost`），不另起容器）。启用前提：`HARVEST_ENABLED=true` 且
-  # `HARVEST_BILLING_ACCOUNT` 非空（否则账单采集无处可采，`cost-run` 会每拍报一次“缺 billing_account”）。
   - name: COMPOSE_PROFILES
     value: ""
 
-  # ── wist-cost（成本入库；`cost` profile）─────────────────────────────
-  #   数据流：`harvest-cost` 拉账单 → 分片+manifest 落 `harvest-run/state/cost` →
-  #   `cost-ingest` 扫到新 manifest 就入账到 `cost-pg`。两步都是幂等的（同范围重发 = 整段替换）。
-  #   镜像来自 CI（`wist-cost` 仓的 release 流水线），与 `WIST_SPC` 同一个仓库前缀。
-  - name: COST_TAG
-    value: v0.3.0-alpha
-  # 账单采集节奏：`harvest-cost` 每这么久检查一次“上个月采过没有”（不是每天都拉账单）。
+  # ── 账单采集（本栈**只采不发库**：入库在计算区）───
+  # `harvest` 的 `--cost` 每 COST_RUN_INTERVAL 检查两个目标（各自幂等）：
+  #   · 上一个自然月的整月账单（CHARGE，只采一次）
+  #   · 昨天那一天的按日消耗（CONSUMPTION，每天一个新范围）
+  # 账单按分片发**同一个数据面入口**（`wparse:9000`），用自己的帧标记 ` CBILL: `
+  # （资产是 ` DSNAP: `），由数据面按 `log_type` 路由到计算区的 `wist-cost`。
+  # **本栈不装成本库、不跑入账**，本地也不落 manifest（只有发送失败排障用的暂存分片）。
   - name: COST_RUN_INTERVAL
     value: 6h
-  # 入库扫描间隔（秒）：`cost-ingest` 每这么久扫一遍对象根下的 manifest。
-  - name: COST_SCAN_INTERVAL_SECS
-    value: "300"
-  # 成本库是自己的一台 PG（**不复用**证据/资产库：口径、备份、迁移节奏都不同）。
-  # 数据落**命名卷**（不进 bind）：崩了重灌即可 —— manifest 与分片还在，入账幂等。
-  - name: COST_PG_REGISTRY
-    value: docker.io/library
-  - name: COST_PG_IMAGE_TAG
-    value: '16.16'
-  - name: COST_PG_DB
-    value: wist_cost
-  - name: COST_PG_USER
-    value: wist_cost
-  # 口令会拼进 `WIST_COST_DATABASE_URL`，**必须是 URL 安全字符**（建议 `openssl rand -hex 24`）。
-  # 本地默认值只用于开发；现场在 `values/<系统>/sys_value.yml` 覆盖成 `${SEC_COST_PG_PASSWORD}`。
-  - name: COST_PG_PASSWORD
-    value: cost-dev-only

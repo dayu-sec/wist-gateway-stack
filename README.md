@@ -477,27 +477,20 @@ HARVEST_SOURCE_CODE: aliyun-prod
 HARVEST_BILLING_ACCOUNT: "1726085222517621"
 ```
 
-**成本入库是可选服务（`cost` profile）**，与资产采集平行、互不影响：
+**账单在本栈只采集、不存库。** 按设计「成本不进数据平面」，入库由**计算区独立的 `wist-cost`** 负责
+（与 atlas / evidence 同区）；本栈只做「拉 + 落盘」：
 
-```bash
-# 站点覆盖里开启（本地默认关闭：多一台 PG + 两个容器）
-#   COMPOSE_PROFILES: cost
-# 并且前置条件：HARVEST_ENABLED=true 且 HARVEST_BILLING_ACCOUNT 非空
-gops sys localize && gops run start
-```
-
-成本链路**只新增三个容器**（账单采集复用现有的 `harvest`）：
-
-| 服务 | 做什么 | 节奏 |
+| 谁 | 做什么 | 节奏 |
 | --- | --- | --- |
-| `harvest`（`run --cost`） | 资产快照 **+** 拉「上一个自然月」账单（同一进程） | 资产每天 / 账单每 `COST_RUN_INTERVAL`（默认 6h）查一次 |
-| `cost-ingest` | 扫对象根下的 manifest → 入账到 `cost-pg` | 每 `COST_SCAN_INTERVAL_SECS`（默认 300s） |
-| `cost-migrate` | 建表 / 升级 schema（幂等，一次性） | 栈启动时 |
-| `cost-pg` | 成本库（**独立一台 PG**，命名卷 `cost-pg-data`） | 常驻 |
+| `harvest`（`run --cost`） | 拉「上一个自然月」账单，落 NDJSON 分片 + `manifest.json` | 每 `COST_RUN_INTERVAL`（默认 6h）查一次，采过就跳过 |
+| 计算区的 `wist-cost` | 读分片 + manifest，校验后整段替换入账 | 在那边定，不在本栈 |
 
-两条链路都是**幂等**的：同一个月重采是整段替换、同一份 manifest 重复入账是 `unchanged`，
-所以进程重启、库重灌都不会双计。产物仍落在 `<state_dir>/cost/{vendor}/{cost_basis}/{yyyy}/{MM}/`
-（宿主 `harvest-run/state/cost`），`cost-ingest` 只读挂它。
+产物落在 `harvest-run/state/cost/{vendor}/{cost_basis}/{yyyy}/{MM}/`。
+**本栈不装 PG、不跑 ingest**（`dev/tests/cost-config.test.sh` 钉着这一点）。
+
+> ⚠ **分片怎么从站点到计算区还未定**（对象存储 / 上传接口 / 共享卷）。在这个通道实现前，
+> 产物只会就地堆积，不会自动往上走。需要 `HARVEST_ENABLED=true` 且
+> `HARVEST_BILLING_ACCOUNT` 非空，否则账单循环会自己停掉。
 
 手动补采某个具体月份（一次性，跑完退出）：
 

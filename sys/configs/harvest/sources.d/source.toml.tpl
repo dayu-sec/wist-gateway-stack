@@ -19,8 +19,8 @@ vendor = "{{harvest_vendor}}"
 group = "inventory"
 env_ref = "{{harvest_env_ref}}"
 {{#if harvest_has_billing}}
-# 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：**只有 `cost` 子命令使用**。
-# 不配也能采资产，但 `cost` 会明确报缺 `billing_account`。
+# 账单账号 ID（阿里云 AccountId / 腾讯云 UIN）：`cost` 子命令与 `run --cost` 都用。
+# 不配也能采资产，但成本不工作。
 billing_account = "{{harvest_billing_account}}"
 {{/if}}
 # 地域：`"auto"` = 运行时用 DescribeRegions 解析；或固定列表（`HARVEST_REGIONS` 逗号分隔）。

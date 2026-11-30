@@ -3,22 +3,26 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.19.23-alpha] - 2026-11-30
+
+**账单采集回到「本栈只采不发库」：成本走同一条数据面，入库在计算区。**
 
 - 新增 `HARVEST_BILLING_ACCOUNT`（阿里云 AccountId / 腾讯云 UIN）：栈把 `billing_account`
-  渲染进 `sources.d/source.toml`，供独立的 `cost` 子命令使用；空 = 不渲染（资产照常采，
-  成本不可用）。`dev/tests/harvest-config.test.sh` 增加账单账号与非法值拒绝用例。
-- **新增成本入库（`cost` profile）：账单采集 + 入账自己带调度，不再需要外部 cron。**
-  - `harvest`（`run --cost`）每 `COST_RUN_INTERVAL`（默认 6h）保证「上一个自然月」已采集；
-    **同一个 `harvest` 容器/进程**，不另起容器。`cost-ingest`（`wist-cost watch`）每
-    `COST_SCAN_INTERVAL_SECS` 扫 manifest 入账；`cost-migrate` 一次性建表；`cost-pg` 是
-    **独立**的 PG（命名卷 `cost-pg-data`，可从 manifest 重灌）。
-  - 两个业务容器跑 `999:999`（与 `harvest` 共享 `harvest-run/state`，属组只能对一个 uid）；
-    `cost-ingest` 只读挂采集区。账单采集没配 `billing_account` 时会自己停掉，只打一行日志。
-  - 默认**不启用**：站点在 `sys_value.yml` 写 `COMPOSE_PROFILES: cost`，且需
-    `HARVEST_ENABLED=true` + `HARVEST_BILLING_ACCOUNT` 非空。
-  - 新变量：`COST_TAG`、`COST_RUN_INTERVAL`、`COST_SCAN_INTERVAL_SECS`、`COST_PG_*`。
-  - 新门禁：`dev/tests/cost-config.test.sh`。
+  渲染进 `sources.d/source.toml`，`cost` 子命令与 `run --cost` 都用；空 = 不渲染
+  （资产照常采，成本不可用）。`dev/tests/harvest-config.test.sh` 增加账单账号与非法值拒绍用例。
+- `harvest`（`run --cost`）每 `COST_RUN_INTERVAL`（默认 6h）检查两个目标，各自幂等：
+  上一个自然月的整月账单（`CHARGE`，只采一次）、昨天那一天的按日消耗
+  （`CONSUMPTION`，每天一个新范围）。数据源没有 `billing_account` 时循环自己停掉，只打一行日志。
+- 账单按分片发**同一个数据面入口**（`wparse:9000`），用自己的帧标记 ` CBILL: `
+  （资产是 ` DSNAP: `），由数据面按 `log_type` 路由到计算区的 `wist-cost`。
+  **本栈不装成本库、不跑入账**，本地也不落 `manifest.json`（只留发送失败排障用的暂存分片）。
+- **撤掉 `40addcf` 引入的 `cost-pg` / `cost-migrate` / `cost-ingest` 与 `cost` profile**：
+  成本库与入账服务属于计算区 field 栈（一库多客户），不是网关栈的职责。该 commit 未进入
+  任何发布版本，现场无影响。`dev/tests/cost-config.test.sh` 反向钉住这一点。
+- 新变量：`COST_RUN_INTERVAL`。
+- `HARVEST_TAG` → `v0.9.0-alpha`：月账单改用月度汇总（阿里云 `Granularity=MONTHLY`、
+  腾讯云 `DescribeBillResourceSummary`），行数/字节不再按天翻倍；`--cost` 另外每天采
+  昨天那一天的按日消耗。分片与整批都有字节上限，超限在抓取期就报错（不发一帧）。
 
 ## [0.19.22-alpha] - 2026-11-29
 

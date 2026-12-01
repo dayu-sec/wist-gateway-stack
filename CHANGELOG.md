@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.28-alpha] - 2026-12-01
+
+**采集路径加硬黑名单（不可配）：凭据目录/文件永不采。**
+
+- `GATEWAY_TAG` → **`v0.62.3-alpha`**：写入时按**真实路径**拒绝
+  `.ssh` / `.gnupg` / `.aws` / `.kube` / `.docker` / `.password-store` 目录段，以及
+  `/proc` `/sys` `/dev` `/run/secrets` `/root` `/etc/shadow*` `/etc/gshadow*` `/etc/sudoers*`
+  `/etc/ssh` `/var/lib/docker` 前缀 —— **即使落在 `allowed_source_roots` 内**。
+- 建议同批把 `agentd` 升到 **`0.48.2`**：发现阶段对具体文件再拦一道
+  （`id_rsa*` / `*.pem` / `*.key` / `*.env` / `.pgpass` 等）—— 目录里同时有业务日志与
+  凭据材料时，只有这一层能拦住后者。`compat.json` 的 `supports.wist-agentd` 同步抬到 `>=0.48.2`。
+
 ## [0.19.27-alpha] - 2026-12-01
 
 **自定义采集目录不再要求人填 `source_id`。**

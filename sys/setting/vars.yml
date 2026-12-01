@@ -224,6 +224,12 @@ system:
   #   stable,unknown,beta,alpha
   - name: KNOWLEDGE_ALLOWED_MATURITY
     value: stable,unknown
+  # 采集授权边界（网关 `[collection] allowed_source_roots`，逗号分隔的**绝对路径根**）。
+  # 段级匹配（`/home` 不含 `/home2`），且**不收 `/`**（等于放开整个盘）。
+  # 管理面（自定义采集目录 / 日志源候选）只允许下发这些根下的目录；
+  # 客户把日志放在 `/home/<app>/logs` 时，在 `values/` 里覆盖本项追加。
+  - name: ALLOWED_SOURCE_ROOTS
+    value: /var/log,/data,/srv,/opt,/home/logs
   # 换源示例（**只改上一段**；COS 上必须已放好同相对路径的包）：
   #   ARTIFACT_HOME: https://github.com/dayu-sec/wist-knowledge/releases/download
   #   KNOWLEDGE_PATH 保持 v0.16.0-alpha/wist-knowledge-0.16.0-alpha.tar.gz 不变

@@ -73,6 +73,21 @@ max_bytes       = 67108864   # 单文件上限（字节，写满轮转成 .1/.2/
 keep_files      = 4          # 保留分卷数（0 = 不留历史；缺省 4）
 max_seconds     = 604800     # 分卷保留时长（秒，0 = 不按时间清；缺省 7 天）
 
+# 采集授权边界（`[collection]`）：管理面只允许下发这些**绝对路径根**下的目录。
+#
+# 为什么是网关策略而不是 UI 限制：管理面可以让任意 agent 读主机上的任意文件，
+# 没有边界时一个填错的请求就能让 agent 把私钥/配置读走。网关还会 `canonicalize`
+# 之后再判一次（防 `/data/logs/app -> /etc` 这类 symlink 逃逸）。
+#
+# 段级匹配：`/home` 不含 `/home2`；**不收 `/`**（等于放开整个盘，审计上不可取）。
+# 默认带上 `/home/logs`（真实客户常见布局）；业务放在 `/home/<app>/logs` 时，
+# 在 `values/` / `values/sys_value.yml` 里覆盖 `ALLOWED_SOURCE_ROOTS` 追加那一项。
+# 缺这个渲染值时网关用内置默认 `["/var/log","/data","/srv","/opt"]`。
+{{#if allowed_source_roots}}
+[collection]
+allowed_source_roots = [{{{allowed_source_roots}}}]
+{{/if}}
+
 # 知识库（`[knowledge]`）：两个键各管一头，都不配也不会出错。
 #
 #   signing_public_key_file  内容包的**验签**：包只认发布侧（wist-knowledge CI）那把私钥签过的

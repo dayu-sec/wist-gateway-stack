@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.26-alpha] - 2026-12-01
+
+**采集目录的授权边界可配置，默认放行 `/home/logs`。**
+
+- 新增变量 `ALLOWED_SOURCE_ROOTS`（逗号分隔的绝对路径根，默认
+  `/var/log,/data,/srv,/opt,/home/logs`）：`scripts/init-gateway.sh` 校验形状后写进渲染值，
+  `sys/configs/gateway/wist-gateway.toml.tpl` 渲染成 `[collection] allowed_source_roots`。
+  以前模板**不渲染**这一项，网关回落到内置默认（不含 `/home`）—— 客户把日志放在
+  `/home/logs` 时，管理面「新增采集目录」会直接拒掉，且页面看不出是模板没渲染。
+- 校验：相对路径与 `/` 在 `gops sys localize` 当场失败（`/` 等于放开整个盘，审计上不可取）。
+- 新门禁 `dev/tests/allowed-source-roots.test.sh`：模板接线 + 默认值 + 拒绝 `/` 与相对路径。
+
 ## [0.19.25-alpha] - 2026-12-01
 
 **应用日志闭环：数据面接得住，且走标准受权流。**

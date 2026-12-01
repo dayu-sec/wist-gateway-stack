@@ -126,6 +126,33 @@ PY
 # JSON 写法需要的是**转义后的字符串**（TOML 片段里本身带双引号，直接塞进 JSON 会写坏值文件）。
 MATURITY_JSON="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$MATURITY_TOML")"
 
+# 采集授权边界（网关 `[collection] allowed_source_roots`，逗号分隔的绝对路径根）。
+# 形状写错在 localize 当场失败，不要拖到“页面填了目录、保存被拒”才发现；
+# 与网关侧同一口径：**不收 `/`**（等于放开整个盘，审计上不可取）。
+ROOTS_RAW="${ALLOWED_SOURCE_ROOTS:-/var/log,/data,/srv,/opt,/home/logs}"
+ROOTS_TOML="$(python3 - "$ROOTS_RAW" <<'PY'
+import sys
+
+items = [item.strip().rstrip("/") or "/" for item in sys.argv[1].split(",") if item.strip()]
+if not items:
+    print("ALLOWED_SOURCE_ROOTS 不能为空（至少一个绝对路径根）", file=sys.stderr)
+    raise SystemExit(2)
+bad = [item for item in items if not item.startswith("/")]
+if bad:
+    print(f"ALLOWED_SOURCE_ROOTS 必须是绝对路径：{', '.join(bad)}", file=sys.stderr)
+    raise SystemExit(2)
+if "/" in items:
+    print("ALLOWED_SOURCE_ROOTS 不收 `/`（等于放开整个盘，审计上不可取）", file=sys.stderr)
+    raise SystemExit(2)
+seen = []
+for item in items:
+    if item not in seen:
+        seen.append(item)
+print(", ".join(f'"{item}"' for item in seen))
+PY
+)"
+ROOTS_JSON="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$ROOTS_TOML")"
+
 command -v openssl >/dev/null 2>&1 || { echo "缺少 openssl，无法生成密钥/证书" >&2; exit 1; }
 # python3 也是硬依赖（admin token / 值文件都用它）：早说清楚，别等到第 226 行才以 127 死掉。
 command -v python3 >/dev/null 2>&1 || { echo "缺少 python3，无法生成 admin token / 更新值文件" >&2; exit 1; }
@@ -319,7 +346,8 @@ if [[ ! -f "$VALUE_JSON" ]]; then
   "public_base_url": "https://${domain}",
   "victoria_metrics_url": "${VM_URL}",
   "investigation_report_dir": "${REPORT_DIR_VALUE}",
-  "knowledge_allowed_maturity": ${MATURITY_JSON}
+  "knowledge_allowed_maturity": ${MATURITY_JSON},
+  "allowed_source_roots": ${ROOTS_JSON}
 }
 EOF
   chmod 600 "$VALUE_JSON"
@@ -329,15 +357,16 @@ else
     echo "需要 python3 才能更新 ${VALUE_JSON}" >&2
     exit 1
   }
-  python3 - "$VALUE_JSON" "$VM_URL" "$domain" "$REPORT_DIR_VALUE" "$MATURITY_TOML" <<'PY'
+  python3 - "$VALUE_JSON" "$VM_URL" "$domain" "$REPORT_DIR_VALUE" "$MATURITY_TOML" "$ROOTS_TOML" <<'PY'
 import json, os, sys, tempfile
 
-path, vm_url, domain, report_dir, maturity = (
+path, vm_url, domain, report_dir, maturity, roots = (
     sys.argv[1],
     sys.argv[2],
     sys.argv[3].strip(),
     sys.argv[4].strip(),
     sys.argv[5].strip(),
+    sys.argv[6].strip(),
 )
 with open(path) as handle:
     value = json.load(handle)
@@ -354,6 +383,10 @@ if report_dir and value.get("investigation_report_dir") != report_dir:
 # 知识包成熟度白名单：同样是派生值，每轮对齐（否则改了变量后网关还按旧的白名单拒包）。
 if maturity and value.get("knowledge_allowed_maturity") != maturity:
     value["knowledge_allowed_maturity"] = maturity
+    changed = True
+# 采集授权边界同样是派生值：每轮对齐，否则改了变量后页面还按旧 roots 拒目录。
+if roots and value.get("allowed_source_roots") != roots:
+    value["allowed_source_roots"] = roots
     changed = True
 # public_base_url 同样是**派生值**（host = WEB_DOMAIN）：显式给了 WEB_DOMAIN 就对齐。
 # 以前只在新建时写，域名一改就永远停在旧值 —— 典型症状是脚本拿着 `gw.example.com`

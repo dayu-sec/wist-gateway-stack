@@ -92,7 +92,7 @@ fi
 
 # 每个 sink 分组都在位（少一个 = 该类记录落进 `log_std`（`oml = ["*"]` 兜底）或直接丢）。
 # 名字是 2026-11-11 统一命名后的：文件 `host_*` / `log_*`，分组名跟着文件走。
-for name in agent-facts agent-dsnap host-metrics agent-ivsrep ignore log-raw log_std log_confused; do
+for name in agent-facts agent-dsnap host-metrics agent-ivsrep ignore log-raw log_std log_confused log_application; do
   if ! grep -rqs "name = \"${name}\"" "${WORK}/topology/sinks"; then
     echo "[FAIL] 缺少 sink 分组：${name}" >&2
     exit 1

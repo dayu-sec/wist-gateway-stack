@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # 回归测试：`ApplicationLog` 的日志帧能被**自己的规则**接住（而不是落 `raw_log` 兜底）。
 #
-# 钉三件事：
+# 钉四件事：
 #   1. WPL 按信封 `family = ApplicationLog` 守卫命中，正文整段进 `raw`；
 #   2. OML 产出 `log_type = application_log`，并**留住归属**（`family` / `unit` / `agent`）；
-#   3. `raw_log` 兜底分组**收不到**这条记录（`raw_log.json` 不产生）。
+#   3. 落**专属分组** `log_application`（`application_log.json`），不混进安全日志池；
+#   4. `sec_log.json` / `raw_log.json` 兜底分组**都收不到**这条记录。
 #
-# 为什么第 3 条单列：未命中时引擎不报错，只是静默落 `raw_log` —— 现象是
-# 「采到了、也看到原文了，但 `family`/`unit` 没了」，很难从页面反查。
+# 为什么第 3/4 条单列：未命中时引擎不报错，只是静默落 `raw_log`；而命中却被 `*`
+# 兜底接走时会混进 `sec_log.json`（安全日志池）—— 两种都很难从页面反查。
 #
 # 模型与 sink 默认取**栈里这份**（`sys/data-plane`）—— 它就是随版本发布的种子。
 # 依赖 `wparse` 二进制（默认 dev/bin/wparse，可用 WPARSE 覆盖）。找不到时跳过。
@@ -30,6 +31,10 @@ fi
 }
 [[ -f "${DATA_PLANE}/topology/sinks/business.d/log_std.toml" ]] || {
   echo "missing log_std sink: ${DATA_PLANE}" >&2
+  exit 1
+}
+[[ -f "${DATA_PLANE}/topology/sinks/business.d/log_application.toml" ]] || {
+  echo "missing log_application sink: ${DATA_PLANE}" >&2
   exit 1
 }
 
@@ -63,9 +68,12 @@ encode = "text"
 file = "gen.dat"
 EOF
 
-# 只留日志两条路由：命中走 `log_std`（`oml = ["*"]`），未命中落 `log_raw`（`oml = ["raw_log"]`）。
+# 三条日志路由：应用日志走专属 `log_application`（`oml = ["application_log"]`）；
+# `log_std`（`oml = ["*"]`）与 `log_raw`（`oml = ["raw_log"]`）保留，
+# 用来断言「没被兜底接走」。
 rm -rf "${WORK}/topology/sinks/business.d"
 mkdir -p "${WORK}/topology/sinks/business.d"
+cp "${DATA_PLANE}/topology/sinks/business.d/log_application.toml" "${WORK}/topology/sinks/business.d/log_application.toml"
 cp "${DATA_PLANE}/topology/sinks/business.d/log_std.toml" "${WORK}/topology/sinks/business.d/log_std.toml"
 cp "${DATA_PLANE}/topology/sinks/business.d/log_raw.toml" "${WORK}/topology/sinks/business.d/log_raw.toml"
 
@@ -96,11 +104,12 @@ EOF
 
 "${WPARSE}" batch --work-root "${WORK}" >/dev/null
 
+APP_OUT="${WORK}/data/out_dat/application_log.json"
 LOG_OUT="${WORK}/data/out_dat/sec_log.json"
 RAW_OUT="${WORK}/data/out_dat/raw_log.json"
 
-[[ -f "${LOG_OUT}" ]] || {
-  echo "missing log sink output: ${LOG_OUT}（帧既没被 application_log 接住，也没落到 log_std）" >&2
+[[ -f "${APP_OUT}" ]] || {
+  echo "missing dedicated sink output: ${APP_OUT}（帧没被 log_application 专属分组接住）" >&2
   exit 1
 }
 
@@ -109,9 +118,9 @@ chk() { if [[ "$2" == "$3" ]]; then echo "  [OK]   $1"; else echo "  [FAIL] $1�
 has() { case "$2" in *"$1"*) echo "  [OK]   $3" ;; *) echo "  [FAIL] $3：$2"; fail=1 ;; esac; }
 hasnt() { case "$2" in *"$1"*) echo "  [FAIL] $3（不该出现：$1）" ; fail=1 ;; *) echo "  [OK]   $3" ;; esac; }
 
-line="$(head -n 1 "${LOG_OUT}")"
+line="$(head -n 1 "${APP_OUT}")"
 
-chk "一帧进 → 一条记录出" "1" "$(wc -l < "${LOG_OUT}" | tr -d ' ')"
+chk "一帧进 → 一条记录出" "1" "$(wc -l < "${APP_OUT}" | tr -d ' ')"
 
 # 第 1、2 条：命中本面的规则，归属留住。
 has '"log_type":"application_log"' "${line}" "log_type 命中 application_log"
@@ -120,7 +129,12 @@ has '"unit":"application-log-42"' "${line}" "信封 unit 保留（哪条采集�
 has '"agent":"agent-host-abc123"' "${line}" "信封 agent 保留（哪台机器）"
 has 'failed to charge order 9f2c' "${line}" "正文整段进 raw"
 
-# 第 3 条：兜底分组收不到 —— 这是「真的命中了自己的规则」的判据。
+# 第 3、4 条：专属文件里有；安全日志池 `sec_log.json` 与兜底 `raw_log.json` 都没有。
+if [[ -f "${LOG_OUT}" ]]; then
+  hasnt '"family":"ApplicationLog"' "$(cat "${LOG_OUT}")" "sec_log 安全日志池未收到应用日志"
+else
+  echo "  [OK]   sec_log.json 未产生（没落安全日志池）"
+fi
 if [[ -f "${RAW_OUT}" ]]; then
   hasnt '"family":"ApplicationLog"' "$(cat "${RAW_OUT}")" "raw_log 兜底未收到这条记录"
 else
@@ -130,7 +144,8 @@ fi
 if [[ "${fail}" -ne 0 ]]; then
   echo
   echo "输出："
-  cat "${LOG_OUT}"
+  cat "${APP_OUT}"
+  [[ -f "${LOG_OUT}" ]] && { echo "sec_log："; cat "${LOG_OUT}"; }
   [[ -f "${RAW_OUT}" ]] && { echo "raw_log："; cat "${RAW_OUT}"; }
   exit 1
 fi

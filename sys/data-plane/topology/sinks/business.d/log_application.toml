@@ -1,0 +1,24 @@
+# 应用日志（`ApplicationLog` 面）独立 sink 分组。
+#
+# 为什么不落 `log_std`（`oml = ["*"]` → `sec_log.json`）：
+#   * `sec_log.json` 是**安全日志**的兜底池；应用日志是**业务**日志，语义不同；
+#   * 应用日志量级通常远大于安全日志，混进去会按 100MB×(max_rolls+1) 的轮转把安全日志挤掉；
+#   * 独立文件后，保留期 / 下游消费可以单独配，不必和安全日志绑死。
+#
+# `oml` 用 OML 的 **name**（`oml/application_log/.../adm.oml` 的 `name : application_log`），
+# 与 `log_raw`（`raw_log`）/ `log_confused`（`container_workload/container`）同一口径；
+# 精确命中优先于 `log_std` 的 `*` 兜底。
+[sink_group]
+name = "log_application"
+oml = ["application_log"]
+
+[[sink_group.sinks]]
+name = "json-file"
+connect = "file_json_sink"
+tags = []
+
+[sink_group.sinks.params]
+file = "application_log.json"
+max_size = "100MB"
+max_rolls = 1
+roll_compress = "gzip"

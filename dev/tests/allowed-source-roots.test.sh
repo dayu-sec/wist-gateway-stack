@@ -34,9 +34,10 @@ has '[collection]' "$tpl" "模板渲染 [collection] 段"
 has 'allowed_source_roots = [{{{allowed_source_roots}}}]' "$tpl" \
   "模板渲染 allowed_source_roots（TOML 数组）"
 
-# 3) 默认值带上真实客户布局。
+# 3) 默认值带上真实客户布局（家目录下放日志很常见）。
 has 'name: ALLOWED_SOURCE_ROOTS' "$(cat "$VARS")" "变量表定义 ALLOWED_SOURCE_ROOTS"
-has '/home/logs' "$(cat "$VARS")" "默认 roots 包含 /home/logs"
+has '/home' "$(cat "$VARS")" "默认 roots 包含 /home"
+has '/root' "$(cat "$VARS")" "默认 roots 包含 /root"
 
 # 2) 形状校验：`/` 与相对路径必须在 localize 当场失败。
 TMP="$(mktemp -d)"

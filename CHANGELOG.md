@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.29-alpha] - 2026-12-01
+
+**采集路径：家目录可采，黑名单只拦凭据材料。**
+
+- `ALLOWED_SOURCE_ROOTS` 默认值 → `/var/log,/data,/srv,/opt,/home,/root`：
+  客户把日志放在 `/home` 或 `/root` 下是真实布局。
+- `GATEWAY_TAG` → **`v0.62.4-alpha`**：目录级黑名单移除 `/root`，仅保留凭据目录 / 伪文件系统 /
+  系统口令等前缀；文件级（`id_rsa` / `*.pem` / 历史命令等）由 agentd 拦。
+- 建议同批升 `agentd` → **`0.48.3`**（补历史命令文件），`supports.wist-agentd` 抬到 `>=0.48.3`。
+
 ## [0.19.28-alpha] - 2026-12-01
 
 **采集路径加硬黑名单（不可配）：凭据目录/文件永不采。**

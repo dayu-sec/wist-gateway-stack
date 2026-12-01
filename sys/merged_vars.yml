@@ -6,7 +6,7 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.62.3-alpha
+  value: v0.62.4-alpha
 - name: WEB_TAG
   value: v0.49.2-alpha
 - name: VM_TAG
@@ -76,7 +76,7 @@ system:
 - name: KNOWLEDGE_ALLOWED_MATURITY
   value: stable,unknown
 - name: ALLOWED_SOURCE_ROOTS
-  value: /var/log,/data,/srv,/opt,/home/logs
+  value: /var/log,/data,/srv,/opt,/home,/root
 - name: GWLINKD_CENTER_ENDPOINT
   value: ''
 - name: GWLINKD_GATEWAY_ID

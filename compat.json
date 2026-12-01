@@ -4,7 +4,7 @@
   "supports": {
     "wist-gateway": ">=0.62.0",
     "wist-harvest": ">=0.6.0",
-    "wist-agentd": ">=0.48.3"
+    "wist-agentd": ">=0.48.4"
   },
   "coexists_with": { "wist-center": ">=0.22.0", "wist-gwlinkd": ">=0.18.0" },
   "compat_mode": true,

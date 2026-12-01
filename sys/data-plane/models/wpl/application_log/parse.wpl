@@ -1,0 +1,24 @@
+// ApplicationLog 业务/自建应用的文本日志。
+//
+// 来源由管理 API 按主机配置（目录 + 可选文件名后缀），网关物化成
+// `application-log-<source_id>` 单元；agentd 采到后按通用信封上送，
+// 这里只做「按 `family` 守卫 + 整段原文透传」——正文格式由应用自己决定，
+// 不在这里猜字段（与 `raw_log` 一样保留原文，但**留住归属**）。
+#[copy_event_parse(rule: "raw_log/raw_log"), tag(dev_vendor: "Wist Agent", dev_type: "应用日志", dev_name: "Wist Agent")]
+package application_log {
+    #[tag(log_desc: "应用日志", log_type: "application_log")]
+    rule application_log {
+        (
+            json(
+                chars@schema,
+                chars@agent,
+                chars@ts,
+                digit@seq,
+                chars@family,
+                chars@unit
+            ),
+            symbol(LOGRAW:),
+            chars:raw\0 | f_chars_has(family, ApplicationLog)
+        )
+    }
+}

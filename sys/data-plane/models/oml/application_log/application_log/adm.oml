@@ -1,0 +1,20 @@
+name : application_log
+rule : application_log/application_log
+---
+// 应用日志按「归属 + 原文」平铺：正文不拆字段（形状由应用决定），
+// 但信封里的 `family` / `unit` / `agent` 必须留住 —— 否则与 `raw_log` 兜底没有区别。
+schema = read(schema);
+agent = read(agent);
+ts = read(ts);
+seq = read(seq);
+family = read(family);
+unit = read(unit);
+event_id = read(wp_event_id);
+now = Now::time() | Time::to_ts_ms;
+dev_ip = read(wp_src_ip);
+dev_vendor = read(dev_vendor);
+dev_name = read(dev_name);
+dev_type = read(dev_type);
+log_type = read(log_type);
+log_desc = read(log_desc);
+raw = read(raw);

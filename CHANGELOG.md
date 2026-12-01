@@ -3,6 +3,31 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.25-alpha] - 2026-12-01
+
+**应用日志闭环：数据面接得住，且走标准受权流。**
+
+### 新增（数据面 `ApplicationLog`）
+
+- `sys/data-plane/models/wpl/application_log/parse.wpl`：按信封 `family = ApplicationLog`
+  守卫命中，正文整段进 `raw`（应用日志没有固定字段，与 `raw_log` 一样保留原文）。
+- `sys/data-plane/models/oml/application_log/application_log/adm.oml`：产出
+  `log_type = application_log`，并透出信封里的 `family` / `unit` / `agent` ——
+  补上 0.19.24「采到了、但认不出是谁」的缺口（不再落 `raw_log` 兜底）。
+- 模型包版本 1.3.0 → 1.4.0（新增规则，非 breaking）。
+- `dev/tests/application-log.test.sh`：真 `wparse batch` 回归 —— 一帧进、`sec_log.json` 出，
+  断言 `log_type` / `family` / `unit` / `agent` / 原文都在，且 `raw_log` 兜底**收不到**。
+
+### 变更（组件）
+
+- `GATEWAY_TAG` → **`v0.62.1-alpha`**：`ApplicationLog` 改走**标准受权流**
+  （`POST /work`，`family = ApplicationLog`）；配置（`/custom-log-sources`）不再自动派活，
+  未授权时只落配置。`families[]` 新增 `host_configured`。
+- `WEB_TAG` → **`v0.49.1-alpha`**：采集面全景显示「按主机配置」而不是「未建单元」；
+  采集工作页把这一面列入可授权清单。
+- `agentd` 建议同批升到 **`0.48.1`**：收回本机配置里的 `suffixes` 入口（只认网关下发，
+  配置里写会直接报错）；采集本身不依赖 agentd 配置。
+
 ## [0.19.24-alpha] - 2026-11-30
 
 **接入「自定义采集目录」：网关/前端/知识库三件套升版，采集面新增 `ApplicationLog`。**
@@ -27,10 +52,9 @@
 - **网关必须先于 agentd 上线**：新 agentd（0.48.0）的状态报文带
   `logs_capabilities.suffixes`，而 `AgentStatusReport` 是 `deny_unknown_fields` ——
   旧网关（<0.62.0）会整份 422，现场表现为「机器在线却显示离线」。
-- **数据面尚未就绪（已知缺口）**：`sys/data-plane/models/{wpl,oml}` 还没有
-  `ApplicationLog` 的 WPL/OML。帧会落到 `raw_log` 的 `#[no_match]` 旁路，
-  那条 OML 不保留 `family`/`unit`；若接到网关 ingest 会因缺 `agent_id` 被拒。
-  ⚠ **上线前须同批补数据面规则/OML/sink**，否则「采集得到、归属入库无」。
+- **0.19.24 发布时数据面无 `ApplicationLog` 规则**（已在本文件 `[Unreleased]` 补齐）：
+  该版本下帧会落到 `raw_log` 的 `#[no_match]` 旁路，OML 不保留 `family`/`unit`；
+  若接到网关 ingest 会因缺 `agent_id` 被拒。未补规则前，升级只影响这一面的归属入库。
 
 ## [0.19.23-alpha] - 2026-11-30
 

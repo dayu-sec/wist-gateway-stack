@@ -26,9 +26,9 @@ system:
 
   # 镜像 tag：网关与前端各自独立发版，tag 分开；需要钉版本时改这里
   - name: GATEWAY_TAG
-    value: v0.61.0-alpha
+    value: v0.62.0-alpha
   - name: WEB_TAG
-    value: v0.48.0-alpha
+    value: v0.49.0-alpha
   # 观测镜像：直接用上游官方 victoriametrics/victoria-metrics（compose 里 image 就是它）
   - name: VM_TAG
     value: v1.154.0
@@ -210,7 +210,7 @@ system:
   - name: ARTIFACT_HOME
     value: https://github-1347593047.cos.ap-hongkong.myqcloud.com/wist-knowledge
   - name: KNOWLEDGE_PATH
-    value: v0.14.0-alpha/wist-knowledge-0.14.0-alpha.tar.gz
+    value: v0.16.0-alpha/wist-knowledge-0.16.0-alpha.tar.gz
   # ⚠️ 默认包是 `-alpha`（成熟度 experimental），而下面的 `KNOWLEDGE_ALLOWED_MATURITY`
   # 默认只放 `stable,unknown` —— 也就是**预置但默认不可激活**（故意的：生产不该自动启用
   # 通道版内容）。要在测试/演示站直接激活，按原约定覆盖：
@@ -226,7 +226,7 @@ system:
     value: stable,unknown
   # 换源示例（**只改上一段**；COS 上必须已放好同相对路径的包）：
   #   ARTIFACT_HOME: https://github.com/dayu-sec/wist-knowledge/releases/download
-  #   KNOWLEDGE_PATH 保持 v0.14.0-alpha/wist-knowledge-0.14.0-alpha.tar.gz 不变
+  #   KNOWLEDGE_PATH 保持 v0.16.0-alpha/wist-knowledge-0.16.0-alpha.tar.gz 不变
 
   # ── gwlinkd（网关**宿主侧**常驻）接入上级控制中心的配置 ──
   #    **分两份**（与网关的 impl/pub 同口径）：

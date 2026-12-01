@@ -1,7 +1,36 @@
 # 更新日志
 
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
+
+## [0.19.24-alpha] - 2026-11-30
+
+**接入「自定义采集目录」：网关/前端/知识库三件套升版，采集面新增 `ApplicationLog`。**
+
+- `GATEWAY_TAG` → **`v0.62.0-alpha`**：新增自定义采集目录管理面
+  `GET/PUT/DELETE /api/v1/admin/agents/{agent_id}/custom-log-sources[/{source_id}]`。
+  配置即授权：写成功即在网关物化一份常驻工作（一个目录一个单元
+  `application-log-<source_id>`，`FileGlob` 目标为目录，`suffixes` 是可选后缀）；
+  目录先 `canonicalize` 再校验是否落在 `allowed_source_roots` 内；写工作失败会回滚配置。
+  同时状态报文新增能力轴 `logs_capabilities.suffixes`（取值 `literal`）。
+- `WEB_TAG` → **`v0.49.0-alpha`**：主机页新增「采集目录」页（目录 + 可选后缀，
+  前进/后退与机器维度导航对齐），与「采集工作」并列。表单侧与网关同口径预校验
+  （后缀必须是字面尾巴、`log` ≡ `.log`、目录必须在 roots 内），不在 UI 上放行必然被拒的组合。
+- `KNOWLEDGE_PATH` → **`v0.16.0-alpha/wist-knowledge-0.16.0-alpha.tar.gz`**：目录
+  `catalog_version` 29 → 30，新增 **`ApplicationLog`（应用日志）** 面（linux + macos）；
+  该面**没有知识库单元**，来源由上面的管理 API 按主机配置。`template_version`
+  `linux-data` 11 → 12。
+- `compat.json`：`supports.wist-gateway` → `>=0.62.0`、`supports.wist-agentd` → `>=0.48.0`。
+
+### ⚠ 升级注意
+
+- **网关必须先于 agentd 上线**：新 agentd（0.48.0）的状态报文带
+  `logs_capabilities.suffixes`，而 `AgentStatusReport` 是 `deny_unknown_fields` ——
+  旧网关（<0.62.0）会整份 422，现场表现为「机器在线却显示离线」。
+- **数据面尚未就绪（已知缺口）**：`sys/data-plane/models/{wpl,oml}` 还没有
+  `ApplicationLog` 的 WPL/OML。帧会落到 `raw_log` 的 `#[no_match]` 旁路，
+  那条 OML 不保留 `family`/`unit`；若接到网关 ingest 会因缺 `agent_id` 被拒。
+  ⚠ **上线前须同批补数据面规则/OML/sink**，否则「采集得到、归属入库无」。
 
 ## [0.19.23-alpha] - 2026-11-30
 

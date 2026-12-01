@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.33-alpha] - 2026-12-01
+
+**跟版：网关 0.62.6（安装包列表缓存）、前端 0.50.1（采集面分组 / 解析规则修复）。**
+
+- `GATEWAY_TAG` → `v0.62.6-alpha`：安装包历史列表不再每次把 1.2 GB 包装全读一遍
+  （缓存 + 并发度 8 分批读），升级页的「目标版本」下拉从 ~6 秒降到 ~1 秒，之后即时。
+- `WEB_TAG` → `v0.50.1-alpha`：采集面按被采对象分 7 组；解析规则卡片不再被横切；
+  云资产采集页与 Kafka 指南去掉铺垫文字；升级页目标版本字段不再等数据回来才出现。
+- 升级：`gops prj upgrade wist-gateway-stack 0.19.33-alpha`（只重建 gateway / web）。
+
+
 ## [0.19.32-alpha] - 2026-12-01
 
 **应用日志从安全日志池里拆出来：独立的 `application_log` sink。**

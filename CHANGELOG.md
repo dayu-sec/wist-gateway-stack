@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.32-alpha] - 2026-12-01
+
+**应用日志从安全日志池里拆出来：独立的 `application_log` sink。**
+
+- 新增 `business.d/log_application.toml`：`oml = ["application_log"]` → `application_log.json`，
+  **不再落进 `log_std`（`oml = ["*"]`）的 `sec_log.json`** ——
+  应用日志是业务日志，不该和安全日志共用一个轮转池（否则会被应用日志量挤掉）。
+- `dev/tests/application-log.test.sh` 改为断言：进 `application_log.json`，且
+  `sec_log.json` / `raw_log.json` 都收不到；`data-plane-config.test.sh` 必备分组加 `log_application`。
+- 只动 sink 拓扑，**模型包不变**（仍 `1.4.0`）。
+
 ## [0.19.31-alpha] - 2026-12-01
 
 **默认采集范围补上 macOS 家目录根 `/Users`。**

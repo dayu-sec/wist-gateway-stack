@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.31-alpha] - 2026-12-01
+
+**默认采集范围补上 macOS 家目录根 `/Users`。**
+
+- `ALLOWED_SOURCE_ROOTS` → `/var/log,/data,/srv,/opt,/home,/root,/Users`（原为五项）。
+- `GATEWAY_TAG` → **`v0.62.5-alpha`**：网关内置默认 roots 同步。
+
 ## [0.19.30-alpha] - 2026-12-01
 
 **采集目录表单精简 + 非文本文件自动过滤。**

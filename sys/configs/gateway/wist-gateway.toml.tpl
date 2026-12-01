@@ -80,9 +80,10 @@ max_seconds     = 604800     # 分卷保留时长（秒，0 = 不按时间清；
 # 之后再判一次（防 `/data/logs/app -> /etc` 这类 symlink 逃逸）。
 #
 # 段级匹配：`/home` 不含 `/home2`；**不收 `/`**（等于放开整个盘，审计上不可取）。
-# 默认带上 `/home` / `/root`（真实客户把日志放在家目录下很常见）；
-# 在 `values/` / `values/sys_value.yml` 里覆盖 `ALLOWED_SOURCE_ROOTS` 追加那一项。
-# 缺这个渲染值时网关用内置默认 `["/var/log","/data","/srv","/opt"]`。
+# 默认带家目录根：Linux `/home` `/root`、macOS `/Users`（真实客户把日志放在家目录下很常见）；
+# 目录里的凭据由硬黑名单在网关与 agentd 两层拦。
+# 在 `values/` / `values/sys_value.yml` 里覆盖 `ALLOWED_SOURCE_ROOTS` 增删。
+# 缺这个渲染值时网关用内置默认（同为上面这组根）。
 {{#if allowed_source_roots}}
 [collection]
 allowed_source_roots = [{{{allowed_source_roots}}}]

@@ -26,7 +26,7 @@ system:
 
   # 镜像 tag：网关与前端各自独立发版，tag 分开；需要钉版本时改这里
   - name: GATEWAY_TAG
-    value: v0.62.4-alpha
+    value: v0.62.5-alpha
   - name: WEB_TAG
     value: v0.49.3-alpha
   # 观测镜像：直接用上游官方 victoriametrics/victoria-metrics（compose 里 image 就是它）
@@ -227,9 +227,10 @@ system:
   # 采集授权边界（网关 `[collection] allowed_source_roots`，逗号分隔的**绝对路径根**）。
   # 段级匹配（`/home` 不含 `/home2`），且**不收 `/`**（等于放开整个盘）。
   # 管理面（自定义采集目录 / 日志源候选）只允许下发这些根下的目录；
-  # 客户把日志放在 `/home/<app>/logs` 时，在 `values/` 里覆盖本项追加。
+  # 默认带家目录根：Linux `/home` `/root`、macOS `/Users`（客户把日志放在家目录下很常见）；
+  # 目录里的凭据（`.ssh` / 私钥 / 历史命令）由硬黑名单在网关与 agentd 两层拦，不在这张表里管。
   - name: ALLOWED_SOURCE_ROOTS
-    value: /var/log,/data,/srv,/opt,/home,/root
+    value: /var/log,/data,/srv,/opt,/home,/root,/Users
   # 换源示例（**只改上一段**；COS 上必须已放好同相对路径的包）：
   #   ARTIFACT_HOME: https://github.com/dayu-sec/wist-knowledge/releases/download
   #   KNOWLEDGE_PATH 保持 v0.16.0-alpha/wist-knowledge-0.16.0-alpha.tar.gz 不变

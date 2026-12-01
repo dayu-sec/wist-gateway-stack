@@ -38,6 +38,7 @@ has 'allowed_source_roots = [{{{allowed_source_roots}}}]' "$tpl" \
 has 'name: ALLOWED_SOURCE_ROOTS' "$(cat "$VARS")" "变量表定义 ALLOWED_SOURCE_ROOTS"
 has '/home' "$(cat "$VARS")" "默认 roots 包含 /home"
 has '/root' "$(cat "$VARS")" "默认 roots 包含 /root"
+has '/Users' "$(cat "$VARS")" "默认 roots 包含 /Users（macOS 家目录根）"
 
 # 2) 形状校验：`/` 与相对路径必须在 localize 当场失败。
 TMP="$(mktemp -d)"

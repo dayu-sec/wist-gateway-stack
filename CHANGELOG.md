@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.27-alpha] - 2026-12-01
+
+**自定义采集目录不再要求人填 `source_id`。**
+
+- `GATEWAY_TAG` → **`v0.62.2-alpha`**：新增 `POST /custom-log-sources`，`source_id` 由网关
+  按目录派生（`/home/logs/myproj` → `home-logs-myproj`）；同一目录再提交幂等，
+  不同目录撞名时追加序号。`PUT /{id}` 仅用于编辑（id 不允许改）。
+- `WEB_TAG` → **`v0.49.2-alpha`**：「新增采集目录」表单去掉 `source_id`；列表改用**目录**
+  作为识别列，id 只在内部使用。
+
 ## [0.19.26-alpha] - 2026-12-01
 
 **采集目录的授权边界可配置，默认放行 `/home/logs`。**

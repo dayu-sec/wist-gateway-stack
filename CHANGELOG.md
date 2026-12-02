@@ -3,6 +3,25 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.35-alpha] - 2026-12-02
+
+**数据面引擎 `WPARSE_TAG` 0.38.2-alpha → 0.41.0-alpha（三个版本）。本栈无需改配置。**
+
+- `WPARSE_TAG` `0.38.2-alpha` → **`0.41.0-alpha`**，对使用者的变化：
+  - **0.39.0**：修正 VictoriaMetrics 写入的**时间戳参数名**（`time_stamp` → `timestamp`）——
+    回填、补数与多实例时序对齐不再错位（此前写进去的点可能带错时间）；
+    新增 OML 脱敏统计指标（`mask` / `mask_text` / `hash` / `tokenize` 的处理量，启动即导出 0 线，
+    无需配置）；`mask_text(domain)` 对已脱敏的值不再叠加前缀、重扫不重复计数。
+  - **0.40.1**：同一个 OML set 的多个 `[[item]]` 分属不同 `sink_group` 时**每个组都能收到**
+    （此前只有一个组有数据）；`parallel > 1` 不再对同组副本重复投递；等长 `oml` matcher 冲突
+    由 `wpadm project check --what oml` 报 `OmlBindingConflict`，不再静默按加载顺序择一。
+  - **0.41.0**：新增 UDP 输出（`type = "udp"`）。**本栈 sink 全是 file / gateway / vm，用不到。**
+- 已验证：`./scripts/check-data-plane.sh --image ghcr.io/wp-labs/warp-parse:0.41.0-alpha`
+  用**新镜像**跑过种子与运行态工作根，退出 0（WPL/OML 解析与 sink 路由校验全过）。
+- 镜像已在 TCR：`dy-sec.tencentcloudcr.com/cloud/warp-parse:0.41.0-alpha`
+  （`docker manifest inspect` 与本地 dry-run 都是「已存在且一致」）。
+- `GATEWAY_TAG` / `WEB_TAG` / `VM_TAG` / `HARVEST_TAG` 不变。
+
 ## [0.19.34-alpha] - 2026-12-02
 
 **数据面 OML：指标帧透传 `disk_kind`（文件系统介质）。**

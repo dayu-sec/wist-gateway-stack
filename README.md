@@ -44,11 +44,13 @@
 
 > **镜像两处源**：两个发布流水线都双推 —— `ghcr.io/dayu-sec/*`（境外）与 `dy-sec.tencentcloudcr.com/cloud/*`（腾讯云 TCR，国内快）。compose 里的镜像源与 tag 都是变量：改**产品默认**改 `sys/setting/vars.yml`（默认 TCR），改**本环境用什么**改 `values/value.yml`（推荐，一条命令生效，见「变量与本地化」）。
 >
-> **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.38.2-alpha`，与开发态 `dev/bin/wparse` 同 commit），升级时**连同 `sys/data-plane/` 一起升**。
+> **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.41.0-alpha`，与开发态 `dev/bin/wparse` 同 commit），升级时**连同 `sys/data-plane/` 一起升**。
 >
 > **挂载约定**（镜像里 `/data` 属非 root 用户 `wparse`(uid 999)）：`sys/data-plane/` 是**只读种子**，
 > 启动时把 `conf/connectors/models/topology` 与项目根的 `wparse.local.toml` 复制到可写运行根 `${WPARSE_RUN_WORK} → /data`
 > （`cp --update=none`，只补缺失，`[project_remote]` 会更新前四个目录，但**不会碰** `wparse.local.toml`）；输出 `${WPARSE_RUN_DATA} → /data/data`；
+> **改了内容的种子文件**（机制性模型修复）不会因为 `--update=none` 落到已有站点，所以入口额外按
+> `sys/data-plane/seed-follow.txt` **声明清单**刷新那几条（只刷列出来的产品文件，站点自己的模型/配置不动）；
 > 运行态 `${WPARSE_RUN_STATE}` 只作为**一次性种子**复制进命名卷 `wist-gateway-stack-wparse-run`
 > （`/data/.run`）—— 因为 admin token 必须是 0600，而 `gops sys perms` 会把 bind 文件改成 0660。
 > **Linux 部署要保证 `data-plane-run/work` 与 `data-plane-run/data` 对 uid 999 可写**

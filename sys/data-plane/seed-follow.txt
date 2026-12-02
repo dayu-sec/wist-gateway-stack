@@ -1,0 +1,16 @@
+# 数据面种子清单（seed-follow）：**产品内容**，容器启动时按种子刷新工作根里已存在的副本。
+#
+# 为什么需要：工作根按 `cp -R --update=none` 初始化（只补缺失），所以「改了内容」的
+# 种子文件永远落不到已有站点 —— 只能靠发布说明让人手工 rm + 重启。漏一次，站点就静默
+# 跑旧模型（0.19.15 的 parse.wpl、0.19.34 的 adm.oml 都是这一类；症状是「新字段/新
+# label 一直为空」，没有任何报错）。
+#
+# 规则：
+#   * 只列「改了就必须到已有站点」的**机制性**文件（路由规则、字段映射这类）；
+#   * 站点要自定义的配置放 conf/ / connectors/ / topology/ / wparse.local.toml，
+#     **不要**往这里加 —— 清单里的文件会被发布包覆盖；
+#   * 路径相对 `sys/data-plane/`（容器里是 `/seed/`），必须是已提交的文件；
+#   * 接 `[project_remote]` 的在线站点整目录镜像 wp-rules，模型以远端为准。
+#
+# 新增一行 = 声明「这个文件跟随发布包」，同时应在 CHANGELOG 的「升级注意」里说明。
+models/oml/agent_uplink/agent_uplink_metrics_frame/adm.oml

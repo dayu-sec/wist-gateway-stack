@@ -198,6 +198,27 @@ services:
         if [ -f /seed/wparse.local.toml ]; then
           cp --update=none /seed/wparse.local.toml /data/wparse.local.toml
         fi
+        # 产品内容清单（seed-follow）：上面那圈只补缺失，所以**改了内容**的种子文件不会
+        # 落到已有站点（0.19.15 的 parse.wpl、0.19.34 的 adm.oml 都卡在这里，只能人工
+        # rm + 重启；漏一次就是「新 label 永远是空」的静默失效）。
+        # 只刷**声明过**的文件，不做整目录覆盖 —— 站点在工作根里放的自己的模型/配置不能被
+        # 升级抹掉；接 [project_remote] 的站点整目录镜像 wp-rules，这里刷完也会被镜像盖掉，
+        # 无副作用（models 仓库为空时正好作为兜底）。
+        if [ -f /seed/seed-follow.txt ]; then
+          while IFS= read -r rel || [ -n "$$rel" ]; do
+            case "$$rel" in '' | '#'*) continue ;; esac
+            if [ ! -f "/seed/$$rel" ]; then
+              echo "warn: seed-follow 列了不存在的种子文件：$$rel" >&2
+              continue
+            fi
+            mkdir -p "/data/$$(/usr/bin/dirname "$$rel")"
+            if /usr/bin/cmp -s "/seed/$$rel" "/data/$$rel"; then
+              continue
+            fi
+            cp -f "/seed/$$rel" "/data/$$rel"
+            echo "info: seed-follow 已更新 $$rel"
+          done < /seed/seed-follow.txt
+        fi
         # 信任锚**可选**（公网 CA 的中心不需要；中心还没接入时也没有）。
         # 为什么不能直接挂文件：docker 对**缺失的 bind 文件源**不报错，而是建一个同名**目录**顶上；
         # SSL_CERT_FILE 指到目录/空文件时，引擎构造 HTTP 客户端直接失败

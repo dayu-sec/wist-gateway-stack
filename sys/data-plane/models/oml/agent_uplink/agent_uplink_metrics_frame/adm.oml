@@ -28,6 +28,8 @@ metric_disk_role = read(metric/disk_role);
 metric_mountpoint = read(metric/mountpoint);
 metric_fstype = read(metric/fstype);
 metric_device = read(metric/device);
+// 磁盘介质类型（`system_filesystem_info`）：ssd / hdd / unknown。
+metric_disk_kind = read(metric/disk_kind);
 metric_cpu = read(metric/cpu);
 metric_mode = read(metric/mode);
 metric_state = read(metric/state);
@@ -69,6 +71,7 @@ metric = object {
     mountpoint = read(metric/mountpoint);
     fstype = read(metric/fstype);
     device = read(metric/device);
+    disk_kind = read(metric/disk_kind);
     cpu = read(metric/cpu);
     mode = read(metric/mode);
     state = read(metric/state);

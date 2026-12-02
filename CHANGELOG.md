@@ -3,6 +3,34 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.36-alpha] - 2026-12-02
+
+**修复「改了内容的种子模型永远到不了已有站点」：入口按声明清单 `seed-follow` 刷新工作根。**
+
+- 根因：工作根是 `cp -R --update=none`（只补缺失，设计上保护站点自定义）——
+  **新增**文件能自动补上，但**改过内容**的文件永远不会覆盖。历史上一律靠发布说明让人
+  手工 `rm` + `gops run start`（0.19.15 的 `parse.wpl`、0.19.34 的 `adm.oml`）；
+  漏一次，站点就静默跑旧模型（典型症状：新字段 / 新 label 一直为空，没有任何报错）。
+- 修复：新增 `sys/data-plane/seed-follow.txt`（产品内容清单），wparse 入口在
+  `--update=none` 之后按清单 `cp -f` 刷新这些文件：内容相同就跳过，清单里缺文件只 warn
+  不中断。**不做整目录覆盖** —— 站点自己在工作根放的模型/配置不受影响。
+- 清单首条：`models/oml/agent_uplink/agent_uplink_metrics_frame/adm.oml`（0.19.34 加的
+  `disk_kind` 透传）。接 `[project_remote]` 的在线站点整目录镜像 `wp-rules`，刷新后会被
+  镜像盖掉，无副作用；wp-rules 仓库为空时正好当兜底。
+- 新增门禁 `dev/tests/seed-follow.test.sh`：清单格式 / 相对路径 / 文件存在，并把 compose
+  里那段入口代码**原样抽出来**在沙箱里跑（覆盖、跳过、未列文件不动、缺文件只 warn）。
+- 文档：`README` 的挂载约定补 `seed-follow` 一句话；`WPARSE_TAG` 当前值更正为 `0.41.0-alpha`。
+
+### 升级注意
+
+- **在线站点**（`[project_remote] enabled = true`）：`models/` 以 `wp-rules` 镜像为准。
+  要让某条模型修正在这些站点生效，必须由 **wp-rules** 带上该变更（本包的种子只是兜底）。
+  判定方法：看 `data-plane-run/work/models/version.txt` 与目标文件里有没有新内容。
+- **离线站点**（未接 Center / `project_remote` 关闭）：本版起自动刷新清单内的文件，
+  不需要再手工 `rm`；升级后 `gops run start` 即可，日志里会有
+  `info: seed-follow 已更新 <路径>`。
+- 0.19.34 / 0.19.35 的站点升级到本版后可自动收敛，无需额外操作。
+
 ## [0.19.35-alpha] - 2026-12-02
 
 **数据面引擎 `WPARSE_TAG` 0.38.2-alpha → 0.41.0-alpha（三个版本）。本栈无需改配置。**

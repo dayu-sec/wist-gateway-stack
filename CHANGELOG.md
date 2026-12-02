@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
 
+## [0.19.34-alpha] - 2026-12-02
+
+**数据面 OML：指标帧透传 `disk_kind`（文件系统介质）。**
+
+- `sys/data-plane/models/oml/agent_uplink/agent_uplink_metrics_frame/adm.oml`（`sys/data-plane-dev`
+  同内容）：`metric` 对象增加 `disk_kind`。agentd 新增的
+  `system_filesystem_info{mountpoint,fstype,device,disk_kind}` 靠它把介质标签带到落库；
+  OML 不读的键会被丢掉，漏了就是「指标看着在、`disk_kind` 永远空」。
+- 契约测试 `dev/tests/agent-uplink-metric-labels.test.sh`：满字段帧与负例同步覆盖该键
+  （键集规范表 `CANON` 也加了，防止两边漂移）。
+- 标签是加性的：站点不需要改配置，跟版升级后新的帧自然带上；旧帧只是没这个键。
+
 ## [0.19.33-alpha] - 2026-12-01
 
 **跟版：网关 0.62.6（安装包列表缓存）、前端 0.50.1（采集面分组 / 解析规则修复）。**

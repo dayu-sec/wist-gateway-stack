@@ -1,7 +1,19 @@
 # 更新日志
 
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN)。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [0.19.37-alpha] - 2026-12-04
+
+**跟版网关 0.62.7 / 前端 0.50.2：关键服务发现与采集授权。**
+
+- `GATEWAY_TAG` → **`v0.62.7-alpha`**：DSNAP 文件订阅 + 关键服务状态机（快增慢减）+
+  采集面下发（PG/MySQL/Doris → `DatabaseMetrics`，Kafka → `MessageQueueMetrics`）；
+  新增 `/api/v1/admin/key-services[/candidates]` 与预授权策略 CRUD（依赖 contracts 0.17.1）。
+- `WEB_TAG` → **`v0.50.2-alpha`**：新增「关键服务」页（`/key-services`，采集组）——
+  待授权候选（逐行批准写主机级策略）/ 全部实例（授权 vs 实际采集）/ 预授权策略管理。
+- `VM_TAG` / `WPARSE_TAG` / `HARVEST_TAG` 不变。
+- `sys/merged_vars.yml` 已随 `gops sys update` 重新解析（入库）。
 
 ## [0.19.36-alpha] - 2026-12-02
 

@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.40-alpha] - 2026-12-04
+
+**跟版网关 0.63.0 / 前端 0.51.0：实例级授权 + 默认不采。**
+
+- `GATEWAY_TAG` → **`v0.63.0-alpha`**：`POST /key-services/grants`（允许/禁止/恢复默认，批量）、
+  `grants.json` 实例级例外、`grant_source` / `collectable`；内置默认集清空（默认不采）。
+- `WEB_TAG` → **`v0.51.0-alpha`**：行内与批量授权、7 列布局、采集列合并、操作列 sticky。
+
 ## [0.19.39-alpha] - 2026-12-04
 
 **前端跟版 0.50.4：关键服务展示口径修正。**

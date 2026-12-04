@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.38-alpha] - 2026-12-04
+
+**跟版网关 0.62.8 / 前端 0.50.3：内部资源可见，容器数据库不再丢。**
+
+- `GATEWAY_TAG` → **`v0.62.8-alpha`**：关键服务 API 新增派生 `exposure`（`published` / `internal`）；
+  内部资源（只在容器内网）不再驱动采集面；跟版 `wist-contracts 0.17.2`（容器名定位符）。
+- `WEB_TAG` → **`v0.50.3-alpha`**：主机详情页新增「关键服务」tab；内部资源显示
+  「内部资源」徒标 + 「容器内网」端点文案。
+- **配合 agentd 0.51.5**：容器发布端口不再被当作临时端口（高位发布 PG 可见）、digest 镜像
+  回退 `Config.Image`、无发布端口容器进治理清单。
+
 ## [0.19.37-alpha] - 2026-12-04
 
 **跟版网关 0.62.7 / 前端 0.50.2：关键服务发现与采集授权。**

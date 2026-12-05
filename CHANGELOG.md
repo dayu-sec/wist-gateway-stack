@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.41-alpha] - 2026-12-05
+
+**跟版网关 0.64.0 / 前端 0.51.1：删除预授权策略，采集面分系统/服务两个 tab。**
+
+- `GATEWAY_TAG` → **`v0.64.0-alpha`**：删除预授权策略机制（`policies.json`、
+  `/key-collection-policies`、视图的 `grant_source` / `policy_id`）；授权只剩实例级
+  人工决定，`inherit` 回「未表态」。旧 `registry.json` 的 `policy_id` 仍可读入。
+- `WEB_TAG` → **`v0.51.1-alpha`**：采集授权页与知识库「采集面」页改为系统/服务两个 tab；
+  删除「用途」页与机队级「关键服务」页（`/purpose`、`/key-services` 改为重定向）；
+  关键服务实例表去掉行内操作列（只留批量条）；首页卡片重组 + agentd 自观测读数。
+- 两个 tag 必须**一起**升：新网关不再返回 `grant_source`，旧前端会把人工授权显示成
+  「已授权（默认）」，且「采集默认」tab 会因接口下线报 404。
+
 ## [0.19.40-alpha] - 2026-12-04
 
 **跟版网关 0.63.0 / 前端 0.51.0：实例级授权 + 默认不采。**

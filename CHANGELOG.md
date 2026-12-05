@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.42-alpha] - 2026-12-05
+
+**跟版网关 0.65.0 / 前端 0.52.0：数据库采集审批 + 只允许外部签发。**
+
+- `GATEWAY_TAG` → **`v0.65.0-alpha`**：新增数据库采集审批
+  （`POST /api/v1/admin/key-services/collection-requests`）；`db.provision.apply` 只接受
+  外部签发，直发 / 授权单路径拒绝；撤销优先，不覆盖人工 deny。
+- `WEB_TAG` → **`v0.52.0-alpha`**：数据库实例「申请采集」改为提交审批，实例页提示
+  审批需外部签名（网关不自签）。
+- 升级注意：采集审批需用 `wist-approve ≥ 0.59.0-alpha` 签发；对应主机需 agentd
+  **≥ 0.52.0-alpha**（`db.provision.*` + P1 指标）。
+
 ## [0.19.41-alpha] - 2026-12-05
 
 **跟版网关 0.64.0 / 前端 0.51.1：删除预授权策略，采集面分系统/服务两个 tab。**

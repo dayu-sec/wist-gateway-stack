@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.43-alpha] - 2026-12-06
+
+**跟版网关 0.66.0 / 前端 0.53.0：关键服务的「采集」列显示每个实例的真实状态。**
+
+- `GATEWAY_TAG` → **`v0.66.0-alpha`**：关键服务实例视图新增 `observed_collection`，
+  按目标把 agentd 上报的采集结果 join 回实例（`succeeded` / `failed` + 原因 / `pending`）。
+- `WEB_TAG` → **`v0.53.0-alpha`**：「采集」列优先显示实测结果，
+  `采集中` / `采集失败：<原因>` / `采集准备中`；旧网关或没上报时仍显示原有文案。
+- 升级注意：**先升主机上的 agentd（≥ 0.53.0-alpha），再升网关/前端**。
+  只升网关时列会回落为「未采 · 待下发」（agentd 还不发逐目标结果）。
+
 ## [0.19.42-alpha] - 2026-12-05
 
 **跟版网关 0.65.0 / 前端 0.52.0：数据库采集审批 + 只允许外部签发。**

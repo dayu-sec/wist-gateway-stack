@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.45-alpha] - 2026-12-06
+
+**跟版网关 0.67.1 / 前端 0.53.0：信任锚下发响应带契约版本。**
+
+- `GATEWAY_TAG` → **`v0.67.1-alpha`**：`attestation-keys:poll` 响应新增
+  `schema = "wist.attestation_keys/v1"`，并把响应形状用 shared golden 夹具钉死；
+  新 agentd 对**缺失** `schema` 视为 v1，因此与 0.67.0 可共存（滚动升级安全）。
+- `WEB_TAG` 保持 **`v0.53.0-alpha`**（无改动）。
+- 升级注意：信任锚自动同步仍需 **agentd ≥ 0.54.0-alpha**（尚未发布，当前为本地手工安装）。
+
 ## [0.19.44-alpha] - 2026-12-06
 
 **跟版网关 0.67.0 / 前端 0.53.0：审批公钥自动下发 + 容器实例开通采集修复。**

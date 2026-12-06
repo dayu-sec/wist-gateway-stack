@@ -3,6 +3,22 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.46-alpha] - 2026-12-06
+
+**跟版网关 0.68.0 / 前端 0.54.0：采集开通闭环 + 服务采集按实例展示。**
+
+- `GATEWAY_TAG` → **`v0.68.0-alpha`**：
+  - 新增 `POST /approvals/{id}/redispatch`：已签发但下发失败的计划可**重投**（不重新签名）；
+  - 陈旧占位单（冻结的 `credential_key` 与当前口径不一致）不再把实例卡在 409，自动作废；
+  - `GET /key-services` 新增 `provisioning`（待审批 / 待签发 / 已签发 / 已驳回 / 已过期）。
+- `WEB_TAG` → **`v0.54.0-alpha`**：
+  - 「服务采集」卡片按实例展开，失败原因逐实例显示；
+  - 「N 采集中」改用 agentd 实测口径（此前恒为 0）；
+  - 新增「待审批 / 待签发 / 未开通」状态，不再把「凭据未投放」显示成「采集失败」。
+- 升级注意：数据库指标采集需要 **agentd ≥ 0.54.0-alpha**（本版已发布）。
+  0.54.0 修复了采集线程 runtime 缺 `enable_io()` 的问题 —— 在此之前 MySQL / PostgreSQL /
+  Doris / Kafka 的**指标从未通过守护进程采成功过一轮**。
+
 ## [0.19.45-alpha] - 2026-12-06
 
 **跟版网关 0.67.1 / 前端 0.53.0：信任锚下发响应带契约版本。**

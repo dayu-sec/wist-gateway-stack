@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.49-alpha] - 2026-12-06
+
+**跟版网关 0.69.0 / 前端 0.56.0：可达性三态，容器里的库 / 队列不再被判「不可达」。**
+
+- `GATEWAY_TAG` → **`v0.69.0-alpha`**：`exposure` 新增 `container`（无宿主端口、有容器身份），
+  `collectable` 与采集面开启判定同口径放宽 —— agentd 读 `/proc/<pid>/net` 直采容器网络，
+  不需要宿主发布端口；Kafka 等无开通流程的类型报 `provisioning.state = not_required`。
+- `WEB_TAG` → **`v0.56.0-alpha`**：可达性筛选变三态（宿主端口 / 容器网络 / 不可达），
+  新增「容器网络」徒标；采集列兜底文案改为「未采 · 采不到（无宿主端口，也不是容器）」。
+- 升级后未发布端口的 compose 数据库会从「不可达」变成「可达（容器网络）」；
+  已授权实例会在下一拍自动开 `DatabaseMetrics`，未授权的仍需走审批投放凭据。
+
 ## [0.19.48-alpha] - 2026-12-06
 
 **跟版前端 0.55.0：新增观测「服务列表」页与筛选。**

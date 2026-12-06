@@ -3,6 +3,21 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.44-alpha] - 2026-12-06
+
+**跟版网关 0.67.0 / 前端 0.53.0：审批公钥自动下发 + 容器实例开通采集修复。**
+
+- `GATEWAY_TAG` → **`v0.67.0-alpha`**：
+  - 新增 `POST /api/v1/agent/attestation-keys:poll`：把网关登记的审批人公钥下发给 agent，
+    不再逐台手工改 `agentd.toml`；吊销后 agent 下一次拉取会删掉本地对应文件。
+  - 「申请采集」给容器实例推导 `service_key` 改为**容器名**（原来用容器 ID），
+    修掉「已开通却读不到密码文件」的根因。
+- `WEB_TAG` 保持 **`v0.53.0-alpha`**（无改动）。
+- 升级注意：信任锚自动同步需 **agentd ≥ 0.54.0-alpha**（它会拉这个新端点）。
+  只升网关时，旧 agentd 仍会以 `unknown_signing_key` 拒签。
+- 曾对容器实例提交过「申请采集」但开通失败的，升级后需**重新提交一次**
+  （旧计划里的凭据 key 是错的）。
+
 ## [0.19.43-alpha] - 2026-12-06
 
 **跟版网关 0.66.0 / 前端 0.53.0：关键服务的「采集」列显示每个实例的真实状态。**

@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.50-alpha] - 2026-12-06
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.70.0-alpha`**：新增环回端点
+  `POST /api/v1/gateway/approver-package`（loopback-only），接收 gwlinkd 交付的
+  `wist-approve` 三平台包并写入「审批终端安装包」管理。
+
+### 升级注意
+
+- 「审批终端包下发」需要网关 ≥ `v0.70.0-alpha`，且宿主侧 `wist-gwlinkd` ≥ `0.26.0-alpha`
+  （由它处理 `push-approver-package` 并环回交付）。旧 gwlinkd 会把该动作跳过并留痕。
+
 ## [0.19.49-alpha] - 2026-12-06
 
 **跟版网关 0.69.0 / 前端 0.56.0：可达性三态，容器里的库 / 队列不再被判「不可达」。**

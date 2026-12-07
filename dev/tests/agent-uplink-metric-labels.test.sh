@@ -101,7 +101,7 @@ mkdir -p "${WORK}/data/in_dat"
 cat > "${WORK}/data/in_dat/gen.dat" <<'EOF'
 {"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":1} METRICS: {"metric":{"__name__":"system.filesystem.usage","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"percent","disk_role":"system","mountpoint":"/var","fstype":"xfs","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker"},"values":[95.0],"timestamps":[1760860800000]}
 {"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":2} METRICS: {"metric":{"__name__":"system.load_average.1m","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"1"},"values":[0.25],"timestamps":[1760860800000]}
-{"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":3} METRICS: {"metric":{"__name__":"agent_memory_bytes","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"bytes","disk_role":"data","mountpoint":"/data","fstype":"ext4","device":"/dev/sdb1","disk_kind":"ssd","cpu":"cpu0","mode":"rw","state":"up","target_kind":"disk","outcome":"succeeded","host_name":"web-01","host_ip":"10.0.0.5","os":"linux","arch":"x86_64","kernel":"6.8.0","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker","shard":"3","tier":"hot","region":"cn-north","zone":"az-1"},"values":[1048576],"timestamps":[1760860800000]}
+{"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":3} METRICS: {"metric":{"__name__":"agent_memory_bytes","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"bytes","disk_role":"data","mountpoint":"/data","fstype":"ext4","device":"/dev/sdb1","disk_kind":"ssd","cpu":"cpu0","mode":"rw","state":"up","target_kind":"disk","outcome":"succeeded","op":"read","backend":"client backend","wait_type":"Lock","table":"public.orders","slot":"replica_a","group":"g1","topic":"orders","user":"wist-probe","replica":"mysql-0","pid":"4242","host_name":"web-01","host_ip":"10.0.0.5","os":"linux","arch":"x86_64","kernel":"6.8.0","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker","shard":"3","tier":"hot","region":"cn-north","zone":"az-1"},"values":[1048576],"timestamps":[1760860800000]}
 EOF
 
 "${WPARSE}" batch --work-root "${WORK}" >/dev/null
@@ -162,6 +162,9 @@ CANON = [
     "__name__", "agent", "instance", "kind", "target_ref", "resource_ref", "unit",
     "disk_role", "mountpoint", "fstype", "device", "disk_kind", "cpu", "mode", "state",
     "target_kind", "outcome",
+    # 数据库 / 中间件的序列 label：`pg.io.bytes.total` 的 op×backend、等待事件、
+    # 死元组 TopN、复制槽、Kafka 分组/主题/用户、多副本。少一个就是静默丢维度。
+    "op", "backend", "wait_type", "table", "slot", "group", "topic", "user", "replica", "pid",
     "host_name", "host_ip", "os", "arch", "kernel",
     "env", "cluster", "app", "role", "shard", "tier", "region", "zone",
 ]

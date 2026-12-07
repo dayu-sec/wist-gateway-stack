@@ -35,6 +35,19 @@ metric_mode = read(metric/mode);
 metric_state = read(metric/state);
 metric_target_kind = read(metric/target_kind);
 metric_outcome = read(metric/outcome);
+// 数据库 / 中间件的序列 label：不搬就是静默丢维度（`pg.io.bytes.total` 的
+// `op` × `backend` 会从上几十条塌成一条）。新增带 label 的指标时，这里和
+// `dev/tests/agent-uplink-metric-labels.test.sh` 的契约表必须同步。
+metric_op = read(metric/op);
+metric_backend = read(metric/backend);
+metric_wait_type = read(metric/wait_type);
+metric_table = read(metric/table);
+metric_slot = read(metric/slot);
+metric_group = read(metric/group);
+metric_topic = read(metric/topic);
+metric_user = read(metric/user);
+metric_replica = read(metric/replica);
+metric_pid = read(metric/pid);
 // 主机身份（`system_host_info`）：主机名 / 主 IP / 系统 / 架构 / 内核。
 // 读不到就不写 —— 这些值不存在时不补空串。
 metric_host_name = read(metric/host_name);
@@ -77,6 +90,16 @@ metric = object {
     state = read(metric/state);
     target_kind = read(metric/target_kind);
     outcome = read(metric/outcome);
+    op = read(metric/op);
+    backend = read(metric/backend);
+    wait_type = read(metric/wait_type);
+    table = read(metric/table);
+    slot = read(metric/slot);
+    group = read(metric/group);
+    topic = read(metric/topic);
+    user = read(metric/user);
+    replica = read(metric/replica);
+    pid = read(metric/pid);
     host_name = read(metric/host_name);
     host_ip = read(metric/host_ip);
     os = read(metric/os);

@@ -3,6 +3,28 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.54-alpha] - 2026-12-07
+
+**数据库 / 中间件指标的序列 label 不再被数据面静默丢掉。**
+
+### 修复（OML 的 label 白名单落后于指标定义）
+
+- `agent_uplink_metrics_frame` 的 OML 把可透传的序列 label 一个个列出来，但漏了
+  `op` / `backend` / `wait_type` / `table` / `slot` / `group` / `topic` / `user` /
+  `replica` / `pid`。现场表现：agentd 上送 42 条
+  `pg.io.bytes.total{op,backend}`，VictoriaMetrics 里只剩 1 条、且没有任何 label
+  （后写覆盖前写）。
+- 一类指标全中招：PG 的 IO 字节 / 等待事件 / 死元组 TopN / 复制槽，Kafka 的
+  分组·主题·用户，以及多副本的 `replica`。
+- `dev/tests/agent-uplink-metric-labels.test.sh` 的契约表（`CANON`）与「满字段帧」同步补齐
+  —— 之前那份表本身就缺这 10 个键，所以门禁一直是绿的。
+
+### 升级注意
+
+- 生效只需要重启 `wparse`（`gops run start` 已包含）；**不接受**旧序列的 label 回填：
+  被塔成一条的历史点是只读的，新点在升级后才是多序列。
+- 后续给指标新增 label 时，`adm.oml` 与上面那份契约表必须一起改，否则门禁不会提醒。
+
 ## [0.19.53-alpha] - 2026-12-07
 
 **跟版网关 0.72.1：开通成功回执终于能把实例置为「已授权」。**

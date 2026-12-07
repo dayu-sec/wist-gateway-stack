@@ -3,6 +3,35 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.51-alpha] - 2026-12-07
+
+**跟版网关 0.71.0 / 前端 0.57.0：一套身份、一套发现、一套验签。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.71.0-alpha`**：
+  - 新装机器初始 `agentd.toml` 不再写 `[discovery]` 段（发现探针恒开，无开关）。
+    旧模板里写死的 `container_enabled = false` 就是「容器里的库推不出凭据身份」的源头。
+  - 审批计划的 `credential_key` 与观测 join 改用 `wist-contracts` 的 `credential`
+    （与 agentd 同一份）：k8s `pod-<ns>-<pod>` → 容器名 `container-<name>` →
+    容器 ID `container-<id>`（降级）→ 宿主 `port-<port>`。
+  - `[plan_signing]` 配了公钥却没有登记为审批公钥时，启动打
+    `event=PlanSigningKeyNotDistributed`。
+- `WEB_TAG` → **`v0.57.0-alpha`**：审批单已签发但还没有一手观测时显示
+  「已开通 · 等待上报」，不再落到兜底文案「未采 · 待下发」；采集指南的凭据口径
+  同步为容器名 → 容器 ID（降级），并补 k8s `pod-<namespace>-<pod>` 目录示例。
+
+### 升级注意
+
+- 本版要求宿主侧 `wist-agentd` ≥ **`0.58.0-alpha`**。旧 agentd 仍按
+  `addr-<ip>-<port>` 找凭据目录、并且带着 `container_enabled` 等已被删除的配置键，
+  会出现「页面已开通 / 机器永远读不到密码」。
+- agentd 升到 0.58.0-alpha 时会在加载配置阶段**自动摘掉** 8 个已废弃开关并落盘
+  （`host/network/endpoint/process/container_enabled`、`source_resolve`、
+  `kafka_discovery`、`[attestation] enforced`），不需要逐台改 `agentd.toml`。
+- 升级后**旧的 `issued` 审批单不会自动作废**（只有 `pending/approved` 会被超时清理），
+  按旧口径投放的凭据需要重新走一次「申请采集」。
+
 ## [0.19.50-alpha] - 2026-12-06
 
 ### 变更

@@ -3,6 +3,29 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.61-alpha] - 2026-12-08
+
+**跟版网关 0.74.0：高频运行态进内存，状态心跳不再写 SQLite（写量 ≈ -93%）。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.74.0-alpha`**：
+  - agent 心跳 / 机器画像 / 证书状态 / 网关自观测采样 / gwlinkd 心跳轨迹 全部改走内存；
+    `agent_instances`、`agent_certificate_status`、`gateway_self_state_history`、
+    `gateway_linkd_status(_history)` **停写但保留**（回滚安全，0.75 再删）。
+  - 命令队列 / 事实摘要 / 工作序号 仍落库（重启不能丢 / 体积太大 / 必须单调）。
+  - 重启后最多 30s 页面恢复；期间显示库里的「上次已知」，不闪空白。
+  - 过期命令清理节流到 5 分钟一次（TTL 是 60 分钟）。
+  - 前端不变（仍 `v0.60.2-alpha`）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
+### 升级后验证点
+
+1. `/api/v1/version` → `0.74.0` / `0.19.61`；
+2. 页面「网关自观测」「互联」曲线**从重启时刻重新开始**（预期，不是故障）；
+3. agent 列表的版本/CPU/最后在线仍每 30s 刷新（读来自内存 overlay）；
+4. 重启后 ≤30s 内在线数会先显示上次已知，不是 0。
+
 ## [0.19.60-alpha] - 2026-12-08
 
 **跟版网关 0.73.3：修状态心跳被 SQLite `SQLITE_BUSY_SNAPSHOT`（517）打成 500。**

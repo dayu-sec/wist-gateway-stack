@@ -3,6 +3,28 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.57-alpha] - 2026-12-08
+
+**跟版网关 0.73 + 知识库 0.17：采什么由事实决定，页面上的「用途判定」前置步骤消失。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.73.0-alpha`**：平台取自事实，模板按平台一份；已判成旧类别
+  （`LinuxData` / `LinuxCompute` / `MacDev`）的机器回退到平台基线模板，**不需要重判**；
+  首份事实到达即自动落基线类别，用途建议停产。
+- `WEB_TAG` → **`v0.60.0-alpha`**：「归档用途判定」面板下线；类别 → 模板查找加平台基线回退，
+  旧类别的机器不会再显示「没有任何可采的采集面」。
+- `KNOWLEDGE_PATH` → **`v0.17.0-alpha/wist-knowledge-0.17.0-alpha.tar.gz`**：模板 5 → 2
+  （`linux-host` + `macos`），面由单元的事实门裁剪；`requires.wist-gateway >=0.73.0`。
+
+### 升级注意
+
+- **三个 pin 必须一起升**：知识库 0.17 声明 `requires.wist-gateway >=0.73.0`，
+  先上网关镜像再换知识库包（栈内一次 `gops prj upgrade` 会按顺序落地）。
+- 升级后首轮会补一次路径探测（macOS/Linux 的 dev 包路径进了白名单），属正常现象。
+- 页面上的机器类别只会显示 `LinuxHost` / `MacDaily`（平台基线）；旧判定记录不再影响采集范围，
+  随「删除用途判定体系」一起下线。
+
 ## [0.19.56-alpha] - 2026-12-08
 
 **跟版前端 0.59.0：Ubuntu 上不会再出现一堆假「部分失败」。**

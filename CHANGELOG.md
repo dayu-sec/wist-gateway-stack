@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.60-alpha] - 2026-12-08
+
+**跟版网关 0.73.3：修状态心跳被 SQLite `SQLITE_BUSY_SNAPSHOT`（517）打成 500。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.73.3-alpha`**：状态上报的短写事务改 `BEGIN IMMEDIATE`（`begin_write`），
+  现场累计 19,977 条 `database is locked`（517）消失；新增 **7 条**用例（并发与排队两类
+  对旧代码必红），并补上等锁 ≥1s 的告警行。前端不变（仍 `v0.60.2-alpha`）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
 ## [0.19.59-alpha] - 2026-12-08
 
 **跟版网关 0.73.2 / 前端 0.60.2：补丁轮（一个行为补全 + 文案与日志）。**

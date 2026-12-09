@@ -3,6 +3,34 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.63-alpha] - 2026-12-09
+
+**跟版网关 0.75.1 / 前端 0.61.1：调查页多了个题目 `diagnose`（把 `agentd diagnose` 搬到网关上跑）。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.75.1-alpha`**：调查题目词表新增 `diagnose`（`[investigations] allowed_topics`
+  不配 = 全开放，与其它题一致）。
+- `WEB_TAG` → **`v0.61.1-alpha`**：调查页与「调查授权」面板的下拉框出现
+  `diagnose（全量本机诊断）` / `全量本机诊断`。
+- `VM_TAG` / `WPARSE_TAG` 不变。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
+### 升级注意
+
+- **题目能不能用取决于 agentd**：`capabilities.surfaces` 里要有 `diagnose`，即 agentd ≥ **0.59.1**。
+  栈不包含 agentd，它要单独升。旧 agentd 上页面会如实说「这台 Agent 不支持这个调查面」。
+- 调查授权**默认全关**：先在「调查授权」里给目标机器勾上 `diagnose`，否则下发会被拒（403）。
+- 调查有每机每小时配额（`[investigations] max_per_agent_per_hour`）。
+
+### 升级后验证点
+
+1. 页面角落版本号：网关 `0.75.1` / 前端 `0.61.1-alpha`，栈 `0.19.63`；
+2. `/api/v1/version` → `0.75.1` / `0.19.63`；
+3. 调查页下拉框出现 `diagnose（全量本机诊断）`；
+4. 对已升级 agentd（≥ 0.59.1）的机器下发后，报告里 `主机流记录` 一节就是 `agentd diagnose`
+   的 `flows.status`（采集态 / scope / 网卡 / collected / sent / pending / 丢弃拆分 / 内核丢包 / last_error）。
+
 ## [0.19.62-alpha] - 2026-12-09
 
 **跟版网关 0.75.0 / 前端 0.61.0：总览页能看见「流量数据缺了多少」。**

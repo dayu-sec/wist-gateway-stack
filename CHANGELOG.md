@@ -3,6 +3,37 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.62-alpha] - 2026-12-09
+
+**跟版网关 0.75.0 / 前端 0.61.0：总览页能看见「流量数据缺了多少」。**
+
+### 变更
+
+- `GATEWAY_TAG` → **`v0.75.0-alpha`**：`/api/v1/admin/agents/overview` 每台 agent 新增
+  `selfObservation.flowDelivery` —— 近 1 小时的 `collected` / `sent` / `retried` / `dropped` 增量，
+  以及此刻的 `pendingRecords` / `pendingBytes` / `pendingOldestAgeSeconds`。
+  四个数缺一不可：只有「丢了多少」没有分母时，判断不了这算不算事故；
+  不变量 `collected = sent + pending + dropped`（重发只在 `pending → sent` 移动，**不进** `collected`）。
+- `WEB_TAG` → **`v0.61.0-alpha`**：机队卡片多一行「流量投递」（送达/采集 · 重发 · 丢弃 · 待发）；
+  机队表格「采集 / 上送」列新增 `流量丢弃 N` / `流量待发 N` 胶囊；
+  「需要关注」新增「近 1 小时丢弃了 N 条流量记录」。
+- `VM_TAG` / `WPARSE_TAG` 不变。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
+### 升级注意
+
+- **这些数字来自 agentd 0.59.0-alpha 的 `agent_flow_*` 指标**。栈只装网关与前端，
+  agentd 要单独升到 `0.59.0-alpha`；否则卡片那行显示「—」（老 agentd 没有这些序列），不是坏了。
+- 页面读数经 VictoriaMetrics 查询；VM 不可达时同样显示「—」。
+
+### 升级后验证点
+
+1. 页面角落版本号：网关 `0.75.0` / 前端 `0.61.0-alpha`，栈 `0.19.62`；
+2. `/api/v1/version` → `0.75.0` / `0.19.62`；
+3. 总览页卡片出现「流量投递」行（agentd 已升级且近 1 小时有流量时）；全 0 时不显示属正常；
+4. 目标机 `agentd diagnose` 的 `flows.status` 出现 `pending=` / `retried=` / 三个丢因，
+   可当场核 `collected = sent + pending + dropped`。
+
 ## [0.19.61-alpha] - 2026-12-08
 
 **跟版网关 0.74.0：高频运行态进内存，状态心跳不再写 SQLite（写量 ≈ -93%）。**

@@ -56,6 +56,13 @@ for arg in "$@"; do
   prev="$arg"
 done
 
+# 闸门模式**跳过部署指纹**（`stamp.*`）：localize 末尾刚重渲完、⑥ 才写指纹，
+# 那一刻指纹必然过期 —— 不跳过会把每次 localize 都拦下。见 core 的 `stamp` 模块。
+if [ "$gate_mode" = 1 ]; then
+  WIST_STACKCHECK_SKIP_STAMP=1
+  export WIST_STACKCHECK_SKIP_STAMP
+fi
+
 if [ -x "$BIN" ]; then
   # 预编译件可能是别的架构（手工拷错 / 平台包拿错）：先自报版本，
   # 失败就明确说架构问题，而不是让 `exec` 报 126/127 让人去猜。

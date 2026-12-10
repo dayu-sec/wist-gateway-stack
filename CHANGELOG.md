@@ -3,6 +3,68 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.64-alpha] - 2026-12-10
+
+**跟版核心引擎 `wist-stackcheck-core` 0.3.2：栈结构也是数据，tls / prereq / 挂载源判据合一。**
+
+### 变更（跟版 `wist-stackcheck-core` 0.3.0 → 0.3.2）
+
+- **`tools/stackcheck/src/profile.rs` 已删**：渲染对 / 占位值文件 / 密钥文件 / 私钥根 /
+  项目名回落搬进 `sys/setting/schema.yml`；判据本体仍在本栈 `checks.rs`。
+- `tls.san_covers_domain` 改用共享实现（证书路径从 `configs/gateway/wist-gateway.toml`
+  的 `[server].tls_cert_file` 读，`search` 声明 `/config/...` ↔ 宿主的候选路径）。
+  同时修正：`CENTER_API_DOMAIN` / `GIT_PROXY_DOMAIN` 标了 `san: false` —— 它们只给
+  wparse 容器做 `extra_hosts`，不在网关叶证书里。
+- `prereq.toolchain` 改用共享实现：要哪些命令由 `schema.yml` 的
+  `prereq.commands` / `prereq.any_of` 声明（`bash` / `openssl` / `python3` /
+  `sha256sum|shasum`）；「当前 PATH 阻断、守护进程 PATH 只 WARN」的口径不变。
+- `prereq.container_gid` 与 `layout.bind_source_type` 已上提（core **0.3.1**）：
+  compose 块解析 / 挂载源类型这些助手一并搬进共享引擎，本栈 `checks.rs` 只剩
+  package / knowledge / identity / wparse 配置 / SAN 读脚本这些真专属判据。
+- **这两条判据跟着 core 0.3.2 修了 4 处 compose 解析缺陷**（本栈是主要受益者 —— 它确实跑
+  `prereq.container_gid` 与 `layout.bind_source_type`）：
+  - 长语法字段顺序（`- source:` 开头的写法）以前整条挂载会被丢掉 → gid 判据还会把该服务
+    当成「没有 bind 挂载」而跳过；
+  - 服务名 / `user:` 的**行尾注释**会让整块服务或 `user:` 被误判；
+  - 带引号的服务名不再把引号带进输出；
+  - `user: "1000"`（只有 uid）的文案从「非数字」改为「推不出 gid」。
+
+---
+
+**接入共享引擎的新判据组（`values` / `stamp` / `port.unique` / `dns.face`）。**
+
+### 新增
+
+- `sys/setting/schema.yml`：本栈的变量契约与「面 / 域名」数据（判据逻辑在
+  `wist-stackcheck-core`）。`site_required` 先只钉了 `WEB_DOMAIN`；
+  `GWLINKD_LINK_TOKEN` 属于现场态（写在 `identity/gwlinkd/.env`），列在 `not_stack_vars`。
+- `retired`：`CENTER_ENDPOINT` / `TRUST_BUNDLE` 在 **0.1.34** 已改名为 `GWLINKD_*`，但旧名写在
+  现场值里一直没人拦（gops 对未声明的键静默忽略 —— 看着像信任锚没配，实际生效的是新键）。
+  现在 `values.unknown` 直接报错并给出替代名；本机 `values/*/sys_value.yml` 里那个死键已删。
+  域名清单也只在 `schema.yml` 的 `domains` 写一份（`profile.rs` 里的 Rust 常量已删，
+  与 center-stack 同一形态）。
+- 新判据：`values.unknown`（现场值里的键拼错 / 旧名 / 已删）、`values.site_required`、
+  `values.schema_refs` / `values.undeclared`（契约与模板引用自检）、
+  **`port.unique`**（宿主端口冲突）、`dns.face`（对外域名能否解析，`--only dns`）。
+  `exposure.public_surface` 在本栈是**跳过的**：本栈 web 的绑定写死在 compose 里，
+  没有绑定变量可给，契约就不声明 `public_surface` —— 不再去猜一个 `WEB_BIND_IP`。
+- `scripts/deploy-stamp.sh` + `flow start`：把「本次 localize 产出了什么」固化成逐文件
+  sha256（`.run/deploy.json` + `.env` 的 `WIST_DEPLOY_STAMP`），`gx run start` 先对盘再启动。
+  `identity/gwlinkd/credential.json` 读不到时记为 `!unreadable`（不静默跳过、也不崩）。
+- `flow diagnose` 改成三轮：`--only stamp` → `--only dns` → 全量（跳过 stamp，避免重复 code）。
+
+### 依赖
+
+- `wist-stackcheck-core` → **0.2.0**（本地联调期先用 `[patch.crates-io]` 指路径，发版后删掉）。
+
+> 本地 `bin/<triple>/wist-stackcheck` 是旧预编译件；开发态想让新判据生效，
+> 删掉它让 `check-stack.sh` 回落 `cargo run`（发布包会带新的预编译件）。
+
+### 依赖
+
+- `wist-stackcheck-core` → **0.2.1**（crates.io registry）。本地联调用的 `[patch.crates-io]`
+  本地路径已删 —— 否则发布包里的 `Cargo.toml` 会指向一个不存在的相对路径。
+
 ## [0.19.63-alpha] - 2026-12-09
 
 **跟版网关 0.75.1 / 前端 0.61.1：调查页多了个题目 `diagnose`（把 `agentd diagnose` 搬到网关上跑）。**

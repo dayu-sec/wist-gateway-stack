@@ -3,7 +3,6 @@
 //! 判据全部来自**栈自己生成的东西**：`sys/merged_vars.yml`（变量）、`configs/*`（渲染产物）、
 //! `sys/docker-compose.yml`（挂载）、`packages/`（投放区）、`identity/`（密钥）。
 
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -45,96 +44,9 @@ fn root_value<'a>(doc: &'a toml::Value, key: &str) -> Option<&'a toml::Value> {
 // ⚠ 这里**不重新实现** SAN 解析：直接执行随包的 `scripts/lib/tls-san.sh`。
 //    判据必须与真正跑的代码是**同一份实现**，否则又会变成「检查器说行、脚本说不行」的死锁。
 
-/// 守护进程（launchd / systemd / gwlinkd 派生）能保证的最低 PATH。
-const DAEMON_PATH: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
 
-/// localize 流程里真正会用到、且**不保证**在最小 PATH 里的命令。
-/// 不列 sed / awk / grep / tar：那些缺了整台机器都不正常，不用栈来报。
-const REQUIRED_COMMANDS: &[&str] = &["bash", "openssl", "python3"];
 
-/// 在给定 `PATH` 里找可执行文件（不 spawn 子进程，便于单测）。
-fn which(command: &str, path: Option<&OsStr>) -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
 
-    let path = path?;
-    for dir in std::env::split_paths(path) {
-        if dir.as_os_str().is_empty() {
-            continue;
-        }
-        let candidate = dir.join(command);
-        let Ok(meta) = fs::metadata(&candidate) else {
-            continue;
-        };
-        if meta.is_file() && meta.permissions().mode() & 0o111 != 0 {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-/// 当前 `PATH` 下缺哪些必需命令（`sha256sum` 与 `shasum` 至少有一样即可）。
-fn missing_commands(path: Option<&OsStr>) -> Vec<String> {
-    let mut missing: Vec<String> = REQUIRED_COMMANDS
-        .iter()
-        .filter(|command| which(command, path).is_none())
-        .map(|command| (*command).to_string())
-        .collect();
-    if which("sha256sum", path).is_none() && which("shasum", path).is_none() {
-        missing.push("sha256sum|shasum".to_string());
-    }
-    missing
-}
-
-/// `prereq.toolchain`：localize 要用的命令是否两套 PATH 都找得到。
-pub fn prereq_toolchain() -> Vec<Finding> {
-    const CODE: &str = "prereq.toolchain";
-
-    let inherited = std::env::var_os("PATH");
-    let missing_current = missing_commands(inherited.as_deref());
-    let missing_daemon = missing_commands(Some(OsStr::new(DAEMON_PATH)));
-    vec![toolchain_finding(CODE, &missing_current, &missing_daemon)]
-}
-
-/// 把两组「缺什么」折成一条 `Finding`（纯函数，单测直接喂结果）。
-fn toolchain_finding(code: &str, missing_current: &[String], missing_daemon: &[String]) -> Finding {
-    // 当前 PATH 就缺 = 这次 flow 必然失败（不是「可能」）。
-    if !missing_current.is_empty() {
-        return Finding::fail(
-            code,
-            "localize 需要的命令在这台机器上不可用",
-            format!(
-                "当前 PATH 缺：{}（会依次跑 init-gateway / init-gwlinkd / install-initial-knowledge 等脚本）",
-                missing_current.join("、")
-            ),
-        )
-        .with_hint(
-            "装好这些命令并放进 PATH；升级流程由 gwlinkd 派生，**不会**读你的交互式 shell 配置",
-        );
-    }
-    // 交互式能过、守护进程的 PATH 过不了 = 现在能跑，哪天交给 gwlinkd 就炸。
-    if !missing_daemon.is_empty() {
-        return Finding::warn(
-            code,
-            "交互式能跑，但守护进程的 PATH 下缺命令",
-            format!(
-                "当前 PATH 齐全；缺的是守护进程的 PATH（{}）：{}",
-                DAEMON_PATH,
-                missing_daemon.join("、")
-            ),
-        )
-        .with_hint(
-            "把这些命令放到 /usr/bin，或固定进 gwlinkd 的 PATH（dev/gwlinkd.sh 的 plist/unit）",
-        );
-    }
-    Finding::ok(
-        code,
-        "localize 需要的命令齐备",
-        format!(
-            "{}（当前 PATH 与守护进程的 PATH 都验过）",
-            REQUIRED_COMMANDS.join("、") + "、sha256sum|shasum"
-        ),
-    )
-}
 
 /// 用某个 `PATH` 读网关叶证书 SAN 的结果。
 enum SanProbe {
@@ -198,313 +110,6 @@ fn probe_san(stack: &Stack, cert: Option<&Path>, path: Option<&OsStr>) -> SanPro
     SanProbe::Read(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// `prereq.container_gid`：部署账号是否已在 compose 里**有 bind 挂载的非 root 服务**的 gid 组里。
-///
-/// 为什么算前置：`gops sys perms --apply` 以部署账号身份只做 `chmod`/`chgrp`，而内核判定
-/// `chgrp` 用的是「进程凭据里有没有这个 gid」（按**数字**比对，与 `/etc/group` 里有没有名字无关）。
-/// 缺这一步时 localize 最后一步会整片 `Operation not permitted`（`0 项待修 / N 项失败`），
-/// 而修复要 root（`usermod -aG`）、gops 明确不提权 —— 所以只能在这里一次性拦下。
-///
-/// 判据只看**有 bind 挂载**的服务：只用 named volume 的服务不需要宿主属组对齐。
-pub fn prereq_container_gid(stack: &Stack) -> Vec<Finding> {
-    const CODE: &str = "prereq.container_gid";
-
-    if !cfg!(target_os = "linux") {
-        return vec![Finding::ok(
-            CODE,
-            "非 Linux，跳过容器组检查",
-            "`gops sys perms` 只在 Linux 生效（macOS 上 bind 挂载不参与对齐）",
-        )];
-    }
-    let Some(compose_path) = compose_file(stack) else {
-        return Vec::new(); // 缺 compose 已由 layout.mounts 判
-    };
-    let Ok(compose) = fs::read_to_string(&compose_path) else {
-        return vec![Finding::warn(
-            CODE,
-            "读不到 compose，跳过容器组检查",
-            compose_path.display().to_string(),
-        )];
-    };
-    let (required, unnamed) = compose_container_gids(&compose);
-    if required.is_empty() && unnamed.is_empty() {
-        return vec![Finding::ok(CODE, "没有需要宿主属组对齐的非 root 服务", "")];
-    }
-    let Some(identity) = process_identity() else {
-        return vec![
-            Finding::warn(
-                CODE,
-                "读不到进程身份，跳过容器组检查",
-                "/proc/self/status 不可读",
-            )
-            .with_hint("手工确认：`id -G` 输出里应包含 compose 里服务 `user:` 的 gid"),
-        ];
-    };
-    container_gid_findings(CODE, &required, &unnamed, &identity)
-}
-
-/// 纯函数：给定「需要哪些 gid」与「当前进程的组」，产出判据（单测直接喂结果）。
-fn container_gid_findings(
-    code: &str,
-    required: &BTreeMap<u32, Vec<String>>,
-    unnamed: &[String],
-    identity: &ProcessIdentity,
-) -> Vec<Finding> {
-    let mut out = Vec::new();
-
-    // root 能 chgrp 到任意 gid，不存在「成员缺失」。
-    if identity.uid == 0 {
-        out.push(Finding::ok(
-            code,
-            "以 root 运行，跳过容器组检查",
-            "root 可 chgrp 到任意 gid（但 gops 的常规姿态是部署账号零 sudo）",
-        ));
-    } else {
-        let missing: Vec<(u32, &Vec<String>)> = required
-            .iter()
-            .filter(|(gid, _)| !identity.groups.contains(gid))
-            .map(|(gid, services)| (*gid, services))
-            .collect();
-        let groups = identity
-            .groups
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join("、");
-        if missing.is_empty() {
-            let have = required
-                .iter()
-                .map(|(gid, services)| format!("{gid}（{}）", services.join("、")))
-                .collect::<Vec<_>>()
-                .join("；");
-            out.push(Finding::ok(
-                code,
-                "部署账号已在容器 gid 组里",
-                format!("{have}；当前进程的组：{groups}"),
-            ));
-        } else {
-            let detail = missing
-                .iter()
-                .map(|(gid, services)| format!("{gid}（{}）", services.join("、")))
-                .collect::<Vec<_>>()
-                .join("；");
-            let gids = missing
-                .iter()
-                .map(|(gid, _)| gid.to_string())
-                .collect::<Vec<_>>()
-                .join(",");
-            out.push(
-                Finding::fail(
-                    code,
-                    "部署账号不在容器 gid 组里，`gops sys perms --apply` 会整片失败",
-                    format!("缺：{detail}；当前进程的组：{groups}"),
-                )
-                .with_hint(format!(
-                    "管理员执行 `sudo groupadd -g <gid> <组名>`（该 gid 尚无组时）与 \
-                     `sudo usermod -aG {gids} <部署账号>`；**重新登录**（systemd 服务需重启单元）\
-                     后才生效，然后再跑 `gops sys localize`"
-                )),
-            );
-        }
-    }
-
-    // `user:` 是用户名时无法推导 gid：不阻断，但要说清楚为什么没法判。
-    if !unnamed.is_empty() {
-        out.push(
-            Finding::warn(
-                code,
-                "有服务用非数字 `user:`，无法推导宿主属组",
-                unnamed.join("；"),
-            )
-            .with_hint(
-                "写成 `user: \"<uid>:<gid>\"`，或在 `sys-prj.yml: perms.services.<name>` \
-                 声明 uid/gid（gops 会按它对齐）",
-            ),
-        );
-    }
-    out
-}
-
-/// 当前进程的身份（euid + 全部组）。直接读 `/proc/self/status`：
-/// 不 spawn 子进程、也不受 `id` 的参数语义影响。
-#[derive(Debug)]
-struct ProcessIdentity {
-    uid: u32,
-    groups: Vec<u32>,
-}
-
-fn process_identity() -> Option<ProcessIdentity> {
-    parse_process_identity(&fs::read_to_string("/proc/self/status").ok()?)
-}
-
-fn parse_process_identity(status: &str) -> Option<ProcessIdentity> {
-    let mut uid = None;
-    let mut egid = None;
-    let mut groups = Vec::new();
-    for line in status.lines() {
-        if let Some(rest) = line.strip_prefix("Uid:") {
-            uid = rest.split_whitespace().nth(1)?.parse().ok();
-        } else if let Some(rest) = line.strip_prefix("Gid:") {
-            egid = rest.split_whitespace().nth(1)?.parse().ok();
-        } else if let Some(rest) = line.strip_prefix("Groups:") {
-            groups = rest
-                .split_whitespace()
-                .filter_map(|g| g.parse().ok())
-                .collect();
-        }
-    }
-    let uid = uid?;
-    // `Groups:` 只有补充组，主组要单独加（linux 的 getgroups 也不含 egid）。
-    if let Some(gid) = egid {
-        groups.push(gid);
-    }
-    groups.sort_unstable();
-    groups.dedup();
-    Some(ProcessIdentity { uid, groups })
-}
-
-/// 从 compose 文本里取「有 bind 挂载的非 root 服务」的 gid。
-/// 返回（gid → 服务名，无法推导 gid 的服务描述）。
-fn compose_container_gids(compose: &str) -> (BTreeMap<u32, Vec<String>>, Vec<String>) {
-    let mut required: BTreeMap<u32, Vec<String>> = BTreeMap::new();
-    let mut unnamed = Vec::new();
-
-    for (service, body) in compose_services(compose) {
-        if !body_has_bind(&body) {
-            continue;
-        }
-        let Some(user) = body_user(&body) else {
-            continue; // 没有 `user:` = root（Docker 语义），root 跳过
-        };
-        match parse_user_gid(&user) {
-            Some(0) => {}
-            Some(gid) => required.entry(gid).or_default().push(service),
-            None => unnamed.push(format!("{service}（user: {user}）")),
-        }
-    }
-    (required, unnamed)
-}
-
-/// 切出 `services:` 下每个服务名及其块内行。
-fn compose_services<'a>(compose: &'a str) -> Vec<(String, Vec<&'a str>)> {
-    let mut out: Vec<(String, Vec<&'a str>)> = Vec::new();
-    let mut in_services = false;
-    let mut services_indent = 0usize;
-    let mut service_indent: Option<usize> = None;
-
-    for line in compose.lines() {
-        let trimmed = line.trim();
-        let indent = line.len() - line.trim_start().len();
-        if !in_services {
-            if trimmed == "services:" {
-                in_services = true;
-                services_indent = indent;
-            }
-            continue;
-        }
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        if indent <= services_indent {
-            break; // 离开 services 块
-        }
-        match service_indent {
-            None => {
-                if trimmed.ends_with(':') {
-                    service_indent = Some(indent);
-                    out.push((trimmed.trim_end_matches(':').to_string(), Vec::new()));
-                }
-            }
-            Some(base) if indent == base => {
-                if trimmed.ends_with(':') {
-                    out.push((trimmed.trim_end_matches(':').to_string(), Vec::new()));
-                }
-            }
-            Some(base) if indent > base => {
-                if let Some(last) = out.last_mut() {
-                    last.1.push(line);
-                }
-            }
-            Some(_) => {}
-        }
-    }
-    out
-}
-
-/// 服务块里的 `user:`（去引号；空值视为未声明）。
-fn body_user(lines: &[&str]) -> Option<String> {
-    lines.iter().find_map(|line| {
-        let rest = line.trim().strip_prefix("user:")?;
-        let value = rest.trim().trim_matches('"').trim_matches('\'').trim();
-        (!value.is_empty()).then(|| value.to_string())
-    })
-}
-
-/// `user: "<uid>:<gid>"` → `Some(gid)`；名字、只有 uid、值非法 → `None`。
-fn parse_user_gid(user: &str) -> Option<u32> {
-    let (uid, gid) = user.split_once(':')?;
-    uid.trim().parse::<u32>().ok()?;
-    gid.trim().parse::<u32>().ok()
-}
-
-/// 服务块里是否有 bind 挂载（命名卷不算：它不参与宿主属主对齐）。
-fn body_has_bind(lines: &[&str]) -> bool {
-    let mut in_volumes = false;
-    let mut volumes_indent = 0usize;
-    for line in lines {
-        let trimmed = line.trim();
-        let indent = line.len() - line.trim_start().len();
-        if let Some(rest) = trimmed.strip_prefix("volumes:") {
-            let rest = rest.trim();
-            if rest.starts_with('[') {
-                if inline_volumes_have_bind(rest) {
-                    return true;
-                }
-                in_volumes = false;
-            } else {
-                in_volumes = true;
-                volumes_indent = indent;
-            }
-            continue;
-        }
-        if !in_volumes {
-            continue;
-        }
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        if indent <= volumes_indent {
-            in_volumes = false;
-            continue;
-        }
-        if volume_entry_is_bind(trimmed) {
-            return true;
-        }
-    }
-    false
-}
-
-fn inline_volumes_have_bind(rest: &str) -> bool {
-    rest.trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .any(|entry| volume_entry_is_bind(entry.trim().trim_matches('"').trim_matches('\'')))
-}
-
-fn volume_entry_is_bind(entry: &str) -> bool {
-    let entry = entry.trim().trim_start_matches('-').trim();
-    // 长语法：`type: bind`
-    if let Some(rest) = entry.strip_prefix("type:") {
-        return rest.trim().trim_matches('"').trim_matches('\'') == "bind";
-    }
-    let entry = entry.trim_matches('"').trim_matches('\'');
-    let source = entry.split(':').next().unwrap_or_default();
-    // bind 的 source 是路径（相对 / 绝对 / 家目录 / 以变量给出）；命名卷是裸名字。
-    source.starts_with('.')
-        || source.starts_with('/')
-        || source.starts_with('~')
-        || source.contains('$')
-}
 
 /// `prereq.tls_san_reader`：证书脚本在这台机器上读得出 SAN 吗。
 pub fn prereq_tls_san(stack: &Stack) -> Vec<Finding> {
@@ -1218,73 +823,6 @@ fn root_str_of(path: &Path, key: &str) -> Option<String> {
     config_str(path, None, key)
 }
 
-// ── 7. compose 挂载源的类型 ────────────────────────────────
-
-/// bind 给容器的**文件**（`*.pem` / `*.toml` / `*.conf`）在宿主上必须是文件。
-///
-/// docker 对**缺失**的 bind 源不报错：它建一个同名**目录**顶上。于是
-/// `identity/gwlinkd/control-center.pem` 在容器里变成目录 —— 把它当 `SSL_CERT_FILE` 用的
-/// wparse 建 HTTP 客户端直接失败，容器无限重启（详见 `identity.trust_anchor` 记的那次事故）。
-///
-/// 判据只取一种形状：**源存在、是目录，而容器目标的末段长得像文件名**。不猜方向，
-/// 也不报「文件挂到目录目标」：那种错位在 docker 里直接报错，不会静默。
-pub fn bind_source_type(stack: &Stack) -> Vec<Finding> {
-    const CODE: &str = "layout.bind_source_type";
-
-    let Some(compose_path) = compose_file(stack) else {
-        return vec![
-            Finding::fail(
-                CODE,
-                "找不到 compose 文件",
-                "按 gops 的候选顺序都没找到，无法校对挂载源类型",
-            )
-            .with_hint("确认栈目录完整（`sys/docker-compose.yml` 随制品发布）"),
-        ];
-    };
-    let Ok(compose) = fs::read_to_string(&compose_path) else {
-        return vec![Finding::warn(
-            CODE,
-            "读不到 compose 文件，跳过挂载源类型检查",
-            compose_path.display().to_string(),
-        )];
-    };
-
-    let mut wrong = Vec::new();
-    let mut checked = 0usize;
-    for (service, source, target) in compose_bind_mounts(&compose) {
-        if !target_looks_like_file(&target) {
-            continue;
-        }
-        // 变量源（`${PACKAGE_DIR}`）与家目录源不在这里判：它们的落点由別处的派生值保证。
-        if source.contains('$') || source.starts_with('~') {
-            continue;
-        }
-        let source_path = resolve(stack, source.trim());
-        // 源**不存在**不归本条（gops 的 mount 检查会报），这里只抓「存在但类型错」。
-        if !source_path.exists() {
-            continue;
-        }
-        checked += 1;
-        if source_path.is_dir() {
-            wrong.push(format!("{service}: {source} → {target}（源是目录）"));
-        }
-    }
-
-    if wrong.is_empty() {
-        vec![Finding::ok(
-            CODE,
-            "文件类挂载源都是文件",
-            format!("检查 {checked} 项（变量源与缺失源不在此判）"),
-        )]
-    } else {
-        vec![
-            Finding::fail(CODE, "有文件类挂载源在宿主上是个目录", wrong.join("；")).with_hint(
-                "这是「源文件缺失 + 曾经 `up` 过」留下的空目录（docker 自己建的）：\
-                 删掉它（`rmdir <路径>`，空目录才能删），再把真正的文件补回去",
-            ),
-        ]
-    }
-}
 
 /// 工作根的 `conf/wparse.toml` 是否还是改版前的模板（里面还带 `[admin_api]`）。
 ///
@@ -1384,134 +922,6 @@ fn file_has_admin_auth_mode(path: &Path) -> bool {
     })
 }
 
-/// 容器目标末段是否长得像文件（含 `.`，且不是 `..`/隐藏目录名）。
-fn target_looks_like_file(target: &str) -> bool {
-    let name = target
-        .trim_end_matches('/')
-        .rsplit('/')
-        .next()
-        .unwrap_or("");
-    name.contains('.') && name != "." && name != ".."
-}
-
-/// 从 compose 文本里取所有 bind 挂载的（服务、源、容器路径）。
-///
-/// 只认三种写法：短语法 `./a:/b[:ro]`、长语法 `type: bind` + `source`/`target`、
-/// 以及内联数组。命名卷（`metrics_data:/storage`）跳过 —— 它们的「源」不是宿主路径。
-fn compose_bind_mounts(compose: &str) -> Vec<(String, String, String)> {
-    /// 长语法正在收集的一条。
-    #[derive(Default)]
-    struct Entry {
-        kind: Option<String>,
-        source: Option<String>,
-        target: Option<String>,
-    }
-
-    /// 把一条长语法条目定型；不是 bind 或字段不齐就丢掉。
-    fn push_entry(out: &mut Vec<(String, String, String)>, service: &str, entry: Option<Entry>) {
-        let Some(entry) = entry else { return };
-        if entry.kind.as_deref().is_some_and(|kind| kind != "bind") {
-            return;
-        }
-        if let (Some(source), Some(target)) = (entry.source, entry.target) {
-            out.push((service.to_string(), source, target));
-        }
-    }
-
-    let mut out = Vec::new();
-
-    for (service, body) in compose_services(compose) {
-        let mut in_volumes = false;
-        let mut volumes_indent = 0usize;
-        let mut current: Option<Entry> = None;
-
-        for line in &body {
-            let trimmed = line.trim();
-            let indent = line.len() - line.trim_start().len();
-
-            if let Some(rest) = trimmed.strip_prefix("volumes:") {
-                let rest = rest.trim();
-                if rest.starts_with('[') {
-                    for (source, target) in short_mounts(rest) {
-                        out.push((service.clone(), source, target));
-                    }
-                    in_volumes = false;
-                } else {
-                    in_volumes = true;
-                    volumes_indent = indent;
-                }
-                continue;
-            }
-            if !in_volumes {
-                continue;
-            }
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            if indent <= volumes_indent {
-                in_volumes = false;
-                continue;
-            }
-
-            if let Some(rest) = trimmed.strip_prefix('-') {
-                push_entry(&mut out, &service, current.take());
-                let rest = rest.trim();
-                if let Some(kind) = rest.strip_prefix("type:") {
-                    current = Some(Entry {
-                        kind: Some(unquote_str(kind).to_string()),
-                        ..Entry::default()
-                    });
-                } else if let Some((source, target)) = short_mount(rest) {
-                    out.push((service.clone(), source, target));
-                }
-                continue;
-            }
-
-            if let Some(entry) = current.as_mut() {
-                if let Some(value) = trimmed.strip_prefix("source:") {
-                    entry.source = Some(unquote_str(value).to_string());
-                } else if let Some(value) = trimmed.strip_prefix("target:") {
-                    entry.target = Some(unquote_str(value).to_string());
-                } else if let Some(value) = trimmed.strip_prefix("type:") {
-                    entry.kind = Some(unquote_str(value).to_string());
-                }
-            }
-        }
-
-        push_entry(&mut out, &service, current.take());
-    }
-
-    out
-}
-
-/// 内联数组 `[\"./a:/b\", \"./c:/d:ro\"]` → 短语法对。
-fn short_mounts(rest: &str) -> Vec<(String, String)> {
-    rest.trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .filter_map(|entry| short_mount(entry.trim()))
-        .collect()
-}
-
-/// `./a:/b[:ro]` → `(./a, /b)`；命名卷 / 非法条目 → `None`。
-fn short_mount(entry: &str) -> Option<(String, String)> {
-    let entry = unquote_str(entry.trim());
-    // 长语法字段行不是挂载条目。
-    if entry.contains("type:") || entry.starts_with("source:") || entry.starts_with("target:") {
-        return None;
-    }
-    let mut parts = entry.split(':');
-    let source = parts.next()?.trim();
-    let target = parts.next()?.trim();
-    if !volume_entry_is_bind(entry) || source.is_empty() || target.is_empty() {
-        return None;
-    }
-    Some((source.to_string(), target.to_string()))
-}
-
-fn unquote_str(value: &str) -> &str {
-    value.trim_matches('"').trim_matches('\'').trim()
-}
 
 /// 读 `[section].key`（`section = None` 时读文档根）。两边都试一次，兼容配置搬家。
 fn config_str(path: &Path, section: Option<&str>, key: &str) -> Option<String> {
@@ -1586,90 +996,6 @@ fn leaf_cert_spec(stack: &Stack) -> Option<(String, Vec<PathBuf>)> {
     Some((raw.to_string(), relative_candidates(stack, raw)))
 }
 
-pub fn tls_certificate(stack: &Stack) -> Vec<Finding> {
-    const CODE: &str = "tls.san_covers_domain";
-
-    let toml_path = stack.at("configs/gateway/wist-gateway.toml");
-    let Some((raw, candidates)) = leaf_cert_spec(stack) else {
-        return vec![Finding::warn(
-            CODE,
-            "网关配置里没有 tls_cert_file",
-            toml_path.display().to_string(),
-        )];
-    };
-
-    let Some(found) = candidates.iter().find(|path| path.is_file()) else {
-        return vec![
-            Finding::fail(
-                CODE,
-                "网关叶证书不存在",
-                format!("`{raw}` 在 {} 个候选位置都没找到", candidates.len()),
-            )
-            .with_hint("跑一次 `gops sys localize`（init-gateway.sh 会签发）"),
-        ];
-    };
-
-    let Ok(bytes) = fs::read(found) else {
-        return vec![Finding::fail(
-            CODE,
-            "网关叶证书读不了",
-            found.display().to_string(),
-        )];
-    };
-    let leaf = match wist_stackcheck_core::x509::parse_pem(&bytes) {
-        Ok(leaf) => leaf,
-        Err(err) => {
-            return vec![Finding::fail(
-                CODE,
-                format!("网关叶证书：{err}"),
-                found.display().to_string(),
-            )];
-        }
-    };
-
-    if !leaf.valid {
-        return vec![
-            Finding::fail(
-                CODE,
-                "网关叶证书不在有效期内",
-                format!("notBefore={} notAfter={}", leaf.not_before, leaf.not_after),
-            )
-            .with_hint(
-                "重新签发：删掉 identity/gateway/{public,private}/admin-tls.* 后跑 localize",
-            ),
-        ];
-    }
-
-    let Some(domain) = effective_vars(stack)
-        .ok()
-        .and_then(|(vars, _)| vars.get("WEB_DOMAIN").cloned())
-        .map(|value| value.trim().trim_end_matches('.').to_ascii_lowercase())
-        .filter(|value| !value.is_empty())
-    else {
-        return vec![Finding::warn(
-            CODE,
-            "WEB_DOMAIN 为空，跳过 SAN 判定",
-            "证书本身在有效期内（这一项只能判 expire）",
-        )];
-    };
-
-    let sans = wist_stackcheck_core::x509::san_summary(&leaf);
-    if wist_stackcheck_core::x509::covers(&leaf, &domain) {
-        return vec![Finding::ok(
-            CODE,
-            "叶证书 SAN 覆盖 WEB_DOMAIN",
-            format!("{domain} ∈ [{sans}]"),
-        )];
-    }
-    vec![
-        Finding::fail(
-            CODE,
-            "叶证书 SAN 不覆盖 WEB_DOMAIN",
-            format!("WEB_DOMAIN={domain}，证书 SAN=[{sans}]"),
-        )
-        .with_hint("跑一次 `gops sys localize`：init-gateway.sh 发现 SAN 缺域名会重签"),
-    ]
-}
 /// `configs/gateway/knowledge/initial/` 的五份数据文件。
 ///
 /// `install-initial-knowledge.sh` 解包后会校验一次，但**只在那一刻**；之后手工动过目录、
@@ -1739,8 +1065,20 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::schema_api;
+    use crate::Schema;
+
+    /// 仓库里**真实**的契约（`sys/setting/schema.yml`）：测试直接吃它，schema 写错就红。
+    fn schema() -> Schema {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        schema_api::load(&Stack::new(root)).expect("仓库里的 sys/setting/schema.yml 应当能解析")
+    }
+
+    fn vars_of(tree: &Tree) -> Vars {
+        Vars::load(&tree.stack())
+    }
+
     use crate::Status;
-    use crate::profile;
     use std::collections::BTreeMap;
 
     /// 临时栈根；`Drop` 时清理。
@@ -1869,7 +1207,7 @@ name = \"galaxy-flow\"
         file.set_modified(SystemTime::now() - Duration::from_secs(60))
             .unwrap();
 
-        let findings = render_freshness(&tree.stack(), &profile::GATEWAY);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.gwlinkd")
@@ -1885,7 +1223,7 @@ name = \"galaxy-flow\"
             "{\"public_base_url\":\"https://gw.example.com\"}\n",
         );
 
-        let findings = render_placeholders(&tree.stack(), &profile::GATEWAY);
+        let findings = render_placeholders(&tree.stack(), &schema());
         let finding = &findings[0];
         assert_eq!(finding.status, Status::Fail);
         assert!(finding.detail.contains("example.com"), "{}", finding.detail);
@@ -1989,7 +1327,7 @@ name = \"galaxy-flow\"
         tree.write("configs/gwlinkd/gwlinkd.value.json", "{}\n");
         tree.write("configs/gwlinkd/gwlinkd.toml", "state_dir = \"/tmp\"\n");
 
-        let findings = render_freshness(&tree.stack(), &profile::GATEWAY);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.gwlinkd")
@@ -2031,7 +1369,7 @@ name = \"galaxy-flow\"
     #[test]
     fn flags_a_missing_root_secret_file() {
         let tree = Tree::new("no-secret");
-        let findings = secret_perms(&tree.stack(), &profile::GATEWAY);
+        let findings = secret_perms(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "secret.file_mode")
@@ -2049,7 +1387,7 @@ name = \"galaxy-flow\"
         let path = tree.write(".wist/sec-value.yml", "admin_token: x\n");
         let check = |mode: u32| {
             fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
-            secret_perms(&tree.stack(), &profile::GATEWAY)
+            secret_perms(&tree.stack(), &schema())
                 .into_iter()
                 .find(|finding| finding.code == "secret.file_mode")
                 .expect("应有密钥权限检查")
@@ -2066,7 +1404,7 @@ name = \"galaxy-flow\"
     #[test]
     fn warns_instead_of_passing_when_nothing_was_scanned() {
         let tree = Tree::new("nothing-scanned");
-        let findings = render_placeholders(&tree.stack(), &profile::GATEWAY);
+        let findings = render_placeholders(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
         assert!(findings[0].title.contains("跳过"), "{findings:#?}");
     }
@@ -2076,7 +1414,7 @@ name = \"galaxy-flow\"
         let tree = Tree::new("missing-render");
         tree.write("configs/gwlinkd/gwlinkd.value.json", "{}\n");
 
-        let findings = render_freshness(&tree.stack(), &profile::GATEWAY);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.gwlinkd")
@@ -2362,7 +1700,7 @@ jx0fk6s=\n\
     #[test]
     fn freshness_says_nothing_when_neither_side_exists() {
         let tree = Tree::new("freshness-empty");
-        assert!(render_freshness(&tree.stack(), &profile::GATEWAY).is_empty());
+        assert!(render_freshness(&tree.stack(), &schema()).is_empty());
     }
 
     #[test]
@@ -2397,14 +1735,14 @@ jx0fk6s=\n\
         );
         tree.write(".env", "WEB_DOMAIN=gw.example.test\n");
 
-        let findings = tls_certificate(&tree.stack());
+        let findings = tls_certificate(&tree.stack(), &vars_of(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
     #[test]
     fn accepts_a_certificate_covering_the_domain() {
         let tree = tls_tree("tls-ok", GOOD_CERT);
-        let findings = tls_certificate(&tree.stack());
+        let findings = tls_certificate(&tree.stack(), &vars_of(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -2422,7 +1760,7 @@ jx0fk6s=\n\
         );
         tree.write("identity/gateway/public/admin-tls.crt.pem", GOOD_CERT);
 
-        let findings = tls_certificate(&tree.stack());
+        let findings = tls_certificate(&tree.stack(), &vars_of(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -2434,7 +1772,7 @@ jx0fk6s=\n\
             "sys/merged_vars.yml",
             "- name: WEB_DOMAIN\n  value: gw.example.test.evil\n",
         );
-        let findings = tls_certificate(&tree.stack());
+        let findings = tls_certificate(&tree.stack(), &vars_of(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].title.contains("不覆盖"), "{findings:#?}");
     }
@@ -2442,7 +1780,7 @@ jx0fk6s=\n\
     #[test]
     fn rejects_an_expired_certificate() {
         let tree = tls_tree("tls-expired", EXPIRED_CERT);
-        let findings = tls_certificate(&tree.stack());
+        let findings = tls_certificate(&tree.stack(), &vars_of(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].title.contains("有效期"), "{findings:#?}");
     }
@@ -2489,13 +1827,13 @@ jx0fk6s=\n\
     fn project_name_ignores_indented_volume_names() {
         let compose = "services:\n  a:\n    image: x\nvolumes:\n  run:\n    name: wist-gateway-stack-wparse-run\n";
         assert_eq!(
-            compose_project_name(&Stack::new("/tmp/my-stack"), compose, &profile::GATEWAY),
+            compose_project_name(&Stack::new("/tmp/my-stack"), compose, &schema()),
             "my-stack"
         );
 
         let named = "name: explicit-project\nservices: {}\n";
         assert_eq!(
-            compose_project_name(&Stack::new("/tmp/my-stack"), named, &profile::GATEWAY),
+            compose_project_name(&Stack::new("/tmp/my-stack"), named, &schema()),
             "explicit-project"
         );
     }
@@ -2585,7 +1923,7 @@ jx0fk6s=\n\
         let findings = ports_available_with(
             &tree.stack(),
             &vars,
-            &profile::GATEWAY,
+            &schema(),
             &compose,
             Some(&std::collections::HashSet::new()),
         );
@@ -2602,7 +1940,7 @@ jx0fk6s=\n\
         let findings = ports_available_with(
             &tree.stack(),
             &vars,
-            &profile::GATEWAY,
+            &schema(),
             &compose,
             Some(&ours),
         );
@@ -2641,7 +1979,7 @@ jx0fk6s=\n\
         let findings = image_reachable(
             &tree.stack(),
             &Vars::load(&tree.stack()),
-            &profile::GATEWAY,
+            &schema(),
             true,
         );
         assert_eq!(findings[0].status, Status::Ok);
@@ -2656,7 +1994,7 @@ jx0fk6s=\n\
             "public_base_url = \"https://gw.example.com\"\n",
         );
 
-        let findings = render_placeholders(&tree.stack(), &profile::GATEWAY);
+        let findings = render_placeholders(&tree.stack(), &schema());
         let finding = &findings[0];
         assert_eq!(finding.status, Status::Fail);
         assert!(
@@ -2692,49 +2030,6 @@ jx0fk6s=\n\
 
         // 空 PATH（`set -u` 筛掉空段）不能“碰运气命中当前目录”
         assert!(which("openssl", Some(OsStr::new(""))).is_none());
-    }
-
-    #[test]
-    fn missing_commands_reports_hash_tool_as_one_item() {
-        let tree = Tree::new("missing-cmds");
-        let bin = tree.root.join("bin");
-        fs::create_dir_all(&bin).unwrap();
-        let path = Some(bin.as_os_str());
-
-        let missing = missing_commands(path);
-        assert!(missing.contains(&"openssl".to_string()));
-        assert!(missing.contains(&"python3".to_string()));
-        assert!(missing.contains(&"sha256sum|shasum".to_string()));
-
-        // 有一条 sha256 工具就不再报那个合成项
-        let shasum = bin.join("shasum");
-        fs::write(&shasum, "").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&shasum, fs::Permissions::from_mode(0o755)).unwrap();
-        let missing = missing_commands(path);
-        assert!(!missing.contains(&"sha256sum|shasum".to_string()));
-        assert!(missing.contains(&"openssl".to_string()));
-    }
-
-    #[test]
-    fn toolchain_finding_blocks_on_current_path_but_only_warns_on_daemon_path() {
-        let missing = vec!["openssl".to_string()];
-
-        // 当前 PATH 就缺 → 阻断（后面必然失败）
-        let blocked = toolchain_finding("prereq.toolchain", &missing, &missing);
-        assert_eq!(blocked.status, Status::Fail);
-        assert!(blocked.blocking);
-        assert!(blocked.detail.contains("openssl"), "{}", blocked.detail);
-
-        // 只在守护进程的 PATH 下缺 → 只 WARN（开发机不该被拦住）
-        let warned = toolchain_finding("prereq.toolchain", &[], &missing);
-        assert_eq!(warned.status, Status::Warn);
-        assert!(!warned.blocking);
-        assert!(warned.hint.contains("gwlinkd"), "{}", warned.hint);
-
-        // 两套 PATH 都齐全 → OK
-        let fine = toolchain_finding("prereq.toolchain", &[], &[]);
-        assert_eq!(fine.status, Status::Ok);
     }
 
     #[test]

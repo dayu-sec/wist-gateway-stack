@@ -1,0 +1,87 @@
+# 栈结构 + 变量契约（**只写声明，不写现场值**）。
+#
+# 消费者：`tools/stackcheck`（`flow localize` ⓪′/⑦ 与 `gops run diagnose`）。
+# 逻辑在共享引擎 `wist-stackcheck-core`，本文件只提供**本栈的数据**：
+# 路径 / 渲染对 / 身份文件 / TLS 面 / 域名 / 变量关系。
+#
+# 纪律：不写现场值；字段拼错会被直接拒（`deny_unknown_fields`）。
+
+version: 1
+
+# ── 栈结构（路径类声明：以前是 `profile.rs` 里的 Rust 常量）─────────────────
+project_fallback: wist-gateway-stack
+
+render_pairs:
+  - { code: render.freshness.gwlinkd, rendered: configs/gwlinkd/gwlinkd.toml, source: configs/gwlinkd/gwlinkd.value.json }
+  - { code: render.freshness.gateway, rendered: configs/gateway/wist-gateway.toml, source: configs/gateway/wist-gateway.value.json }
+  - { code: render.freshness.web, rendered: configs/web/nginx.conf, source: configs/web/nginx.value.json }
+
+placeholder_files:
+  - configs/gwlinkd/gwlinkd.toml
+  - configs/gwlinkd/gwlinkd.value.json
+  - configs/gateway/wist-gateway.toml
+  - configs/gateway/wist-gateway.value.json
+  - configs/web/nginx.conf
+  # 接口层（现场态）：对外基址 / 客户归属 —— 现场没填过就是模板占位值。
+  - identity/gateway/public/wist-gateway-pub.toml
+
+# 含凭据、不该对其他用户开放的文件（`missing` 缺省 skip；`blocking` 缺省 true）。
+secret_files:
+  - { path: .wist/sec-value.yml, label: 栈根密钥（含 admin token）, missing: fail }
+
+# 按**内容**识别私钥的根目录。
+private_key_roots: [identity]
+
+# 身份材料由 `identity.gwlinkd_paths`（gwlinkd 声明里的路径）与 `package.*` 单独判，
+# 这里不重复列。
+identity_files: []
+
+# 投放目录的 compose 挂载由 `package.dir_consistency` 判（target 是变量派生值）。
+mounts: []
+
+# TLS 叶证书：路径在渲染出来的配置里（现场改过也跟得上）。
+# `search` 的两个占位符：`{}` = 配置里的原值，`{rest}` = 去掉开头 `identity/` 的原值
+# —— 容器里 `/config/identity/x` 挂的就是宿主 `identity/gateway/x`。
+tls:
+  cert_from: { file: configs/gateway/wist-gateway.toml, section: server, key: tls_cert_file }
+  search:
+    - "{}"
+    - "configs/gateway/{}"
+    - "identity/gateway/{rest}"
+  hint: 跑一次 `gops sys localize`（init-gateway.sh 发现 SAN 缺域名会重签）
+
+prereq: { commands: [bash, openssl, python3], any_of: [[sha256sum, shasum]] }
+
+# ── 面：宿主端口冲突判据按它跑 ──────────────────────────────────────────────
+# 只列**宿主发布端口**。`bind` 可省（本栈的绑定写死在 compose 里）；省了就按「全部网卡」判。
+# 注意：syslog 的 TCP/UDP 是同一个端口（1514），属于同一个面，不重复列。
+faces:
+  - { label: 网关面, port: GATEWAY_PORT }
+  - { label: Web, port: WEB_PORT }
+  - { label: VictoriaMetrics, port: VM_PORT }
+  - { label: wparse, port: WPARSE_PORT }
+  - { label: wparse-admin, port: WPARSE_ADMIN_PORT }
+
+# ── 对外域名 ──────────────────────────────────────────────────────────────
+# `san: true`（默认）= 必须进**网关**叶证书；本栈只在证书里放 WEB_DOMAIN。
+# `CENTER_API_DOMAIN` / `GIT_PROXY_DOMAIN` 只是给 wparse 容器做 `extra_hosts`
+# 用的（解析到宿主），不是网关自己的服务名 —— 所以 `san: false`，只查解析。
+domains:
+  - { label: Web, var: WEB_DOMAIN }
+  - { label: Center API, var: CENTER_API_DOMAIN, san: false }
+  - { label: Git Proxy, var: GIT_PROXY_DOMAIN, san: false }
+
+# ── 旧名 / 已删变量 ─────────────────────────────────────────────────────────
+# 写了不会生效（gops 静默忽略未声明的键），所以直接报错并给出当前名字。
+retired:
+  CENTER_ENDPOINT: { since: "0.1.34", renamed_to: GWLINKD_CENTER_ENDPOINT }
+  TRUST_BUNDLE: { since: "0.1.34", renamed_to: GWLINKD_TRUST_BUNDLE }
+
+# ── 现场必须改掉 ────────────────────────────────────────────────────────────
+site_required:
+  WEB_DOMAIN: [gw.example.com]
+
+# ── 模板里可以引用、但不在变量表里的键（现场态 / 密钥类）───────────────────
+# GWLINKD_LINK_TOKEN 由 `init-gwlinkd-pub.sh` 写进 `identity/gwlinkd/.env`（现场态），
+# 与 center 的 CENTER_PUBLIC_URL 同一性质 —— 不是 gops 管的变量。
+not_stack_vars: [GWLINKD_LINK_TOKEN]

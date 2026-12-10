@@ -164,6 +164,17 @@ mod operators {
     //    跳过（升 `WPARSE_TAG` 后自动生效）。
     gx.cmd ( "./scripts/check-data-plane.sh" );
     gx.cmd ( "./scripts/check-stack.sh --gate" );
+    // ⑥ 部署指纹（**必须最后**）：把这次 localize 产出了什么固化成逐文件 sha256。
+    //    `gx run start` 的第一步会用 `deploy-stamp.sh check` 对盘 —— localize 之后手改
+    //    `.env` / 渲染产物 / gwlinkd 身份再启动会被直接拒。
+    gx.cmd ( "./scripts/deploy-stamp.sh write" );
+  }
+
+  // 启动（运维统一入口）：**先校验部署指纹，再 start**。
+  // `gops run start` 没有钩子，直接用它仍绕得过 —— 这是栈侧能做到的最硬一刀。
+  flow start {
+    gx.cmd ( "./scripts/deploy-stamp.sh check" );
+    gx.cmd ( "gops run start" );
   }
 
   // 体检（`gops run diagnose`）：本系统专属的「期望」检查。
@@ -177,9 +188,13 @@ mod operators {
   flow diagnose {
     // 1) wparse：工作目录 vs 远端克隆的逐文件比对。**必须第一个跑**：它 `>` 重建结果文件。
     gx.cmd ( "./scripts/diagnose-wparse-drift.sh" );
-    // 2) 栈级配置：目录/挂载自洽、渲染新鲜度、占位值、密钥权限、知识库包签名。
+    // 2) 部署指纹：跑的是不是检查过的那一版（闸门模式会跳过它，所以体检单独跑一轮）。
+    gx.cmd ( "./scripts/check-stack.sh --only stamp" );
+    // 3) 域名解析：要网络，单独一轮，不拖慢 localize。
+    gx.cmd ( "./scripts/check-stack.sh --only dns" );
+    // 4) 栈级配置：目录/挂载自洽、渲染新鲜度、占位值、密钥权限、知识库包签名。
     //    它是**追加**式（读旧 checks 再接上自己的），所以必须排在重建者之后。
-    gx.cmd ( "./scripts/check-stack.sh" );
+    gx.cmd ( "WIST_STACKCHECK_SKIP_STAMP=1 ./scripts/check-stack.sh" );
   }
 
 }

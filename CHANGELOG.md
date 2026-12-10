@@ -3,6 +3,32 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.65-alpha] - 2026-12-10
+
+**跟版：网关 0.75.2 / 知识库 0.18.0 —— 覆盖网接口（`wt0`）全流量采集面。**
+
+### 变更
+
+- `GATEWAY_TAG` `v0.75.1-alpha` → **`v0.75.2-alpha`**。网关本身只升了依赖
+  （`wist-contracts` 0.17.5）：来源词表与 target 语法都在契约里，网关不手抄，所以
+  零代码改动就认得新采集面 `InterfaceFlow`。
+- `KNOWLEDGE_PATH` `v0.17.0-alpha` → **`v0.18.0-alpha`**：目录新增单元 `linux-overlay-flow`
+  （`InterfaceFlow:iface:wt0`，事实门 `/sys/class/net/wt0`，`catalog_version` 32）。
+- `sys/merged_vars.yml` 由 `gops sys resolve` 重新生成（只有这两条变）。
+
+### 顺序与兼容
+
+- **网关必须先于知识库**：旧网关在**装载期**校验来源词表，遇到 `InterfaceFlow` 会把整份目录
+  判为失败（unknown source kind），不是静默丢那一条。本栈两个变量同一次发版，容器拉起时
+  网关已是 0.75.2，顺序满足；但**已部署的其他站点**升级时也要先换网关镜像再激活新包。
+- 知识库包的 `compat.json` 已声明 `requires.wist-gateway >= 0.75.2`（网关装载时按它挡）。
+- `KNOWLEDGE_ALLOWED_MATURITY` 仍是 `stable,unknown`：`-alpha` 包**预置但默认不可激活**，
+  测试 / 演示站按原约定覆盖成含 `alpha` 后才会生效。
+- 采集侧要求 agentd **≥ 0.61.1**（单元级 `min_agentd_version`）：旧 agentd 在预检就判
+  `agent_too_old`，不会被派下去再报 `unsupported`。
+- 口径：覆盖网记录正文是 `wist.nic_flow/v1`，指标走 `system_network_interface_*`，
+  **不进** `system_network_internet_*`；两族不得相加。
+
 ## [0.19.64-alpha] - 2026-12-10
 
 **跟版核心引擎 `wist-stackcheck-core` 0.3.2：栈结构也是数据，tls / prereq / 挂载源判据合一。**

@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.68-alpha] - 2026-12-11
+
+**跟版前端 0.62.1：指定网卡可选可填。**
+
+### 变更
+
+- `WEB_TAG` `v0.62.0-alpha` → **`v0.62.1-alpha`**：候选网卡取自本机事实摘要
+  （`network_addresses` 第一段），输入框带 `datalist` 提示，仍允许手填。
+- `sys/merged_vars.yml` 由 `gops sys resolve` 重新生成（只有 `WEB_TAG` 一条）。
+
 ## [0.19.67-alpha] - 2026-12-11
 
 **跟版前端 0.62.0：全流量面的「指定网卡」在页面上可配。**

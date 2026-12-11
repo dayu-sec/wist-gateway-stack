@@ -3,6 +3,24 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.66-alpha] - 2026-12-11
+
+**跟版：网关 0.76.0 —— 全流量面的网卡按主机指定（`InterfaceFlow:platform`）。**
+
+### 变更
+
+- `GATEWAY_TAG` `v0.75.2-alpha` → **`v0.76.0-alpha`**：新增
+  `GET/PUT/DELETE /api/v1/admin/agents/{id}/flow-interface`，派活时把目录里的
+  `target = "platform"` 落实成 `iface:<本机配置的名字>`；没配就不派（待配置，不是失败）。
+- `sys/merged_vars.yml` 由 `gops sys resolve` 重新生成（只有 `GATEWAY_TAG` 一条）。
+
+### 兼容与顺序
+
+- 目录**还没**改成 `platform`（知识库 0.18.1 才改）：本版先上镜像，现有 `linux-overlay-flow`
+  继续按 `iface:wt0` 派（行为不变）。
+- 旧网关 0.75.2 不认识 `flow-interface` 端点（404），但派活行为正确 —— 回滚只需把
+  `GATEWAY_TAG` 改回去再 localize + 重启。
+
 ## [0.19.65-alpha] - 2026-12-10
 
 **跟版：网关 0.75.2 / 知识库 0.18.0 —— 覆盖网接口（`wt0`）全流量采集面。**

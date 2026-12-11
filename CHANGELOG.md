@@ -3,6 +3,26 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.69-alpha] - 2026-12-11
+
+**跟版网关 0.76.1 / 前端 0.62.2：改指定网卡当场生效，流面不再谎报。**
+
+### 变更
+
+- `GATEWAY_TAG` `v0.76.0-alpha` → **`v0.76.1-alpha`**：`flow-interface` 写入/删除后**当场重算**
+  `NetworkFlow` 工作参数（不再只排 `refresh(facts)`，也不再只碰 `auto:baseline` 的面），并覆盖
+  `paused` 的面。已配网卡的机器再保存一次同名网卡是幂等的，不会多 bump `plan_version`。
+- `WEB_TAG` `v0.62.1-alpha` → **`v0.62.2-alpha`**：`InterfaceFlow` 重新算可采（不再显示
+  「未接 · 未知类型」），流面单独一行「常驻观测 · 公网面 / 全流量面（wt0）」
+  （不再报「在采（0）— 没有今天能采的日志文件」）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（两条 tag）。
+
+### 注意
+
+- **指标要等 agentd 升级**：`system_network_interface_*` 需要 `wist-agentd ≥ 0.61.3`
+  （依赖 `wist-metrics 0.24.2`）。本栈不钉 agentd，走现有的升级通道。
+- 流记录本身不受影响：`wist.nic_flow/v1` 在 0.61.0 起就有。
+
 ## [0.19.68-alpha] - 2026-12-11
 
 **跟版前端 0.62.1：指定网卡可选可填。**

@@ -3,6 +3,22 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.67-alpha] - 2026-12-11
+
+**跟版前端 0.62.0：全流量面的「指定网卡」在页面上可配。**
+
+### 变更
+
+- `WEB_TAG` `v0.61.1-alpha` → **`v0.62.0-alpha`**：Agent 详情的 `NetworkFlow` 卡片展开后
+  新增「指定网卡（全流量面）」（读写 `…/agents/{id}/flow-interface`，网关 0.76+）。
+- `sys/merged_vars.yml` 由 `gops sys resolve` 重新生成（只有 `WEB_TAG` 一条）。
+- `GATEWAY_TAG` 已是 `v0.76.0-alpha`（0.19.66 起的），本版不改。
+
+### 顺序
+
+- 前端新字段依赖网关 0.76 的端点：旧网关（<0.76）上该字段会显示读取错误，其余采集面不受影响；
+  本栈两个 tag 同一次发版，拉起时网关已是 0.76。
+
 ## [0.19.66-alpha] - 2026-12-11
 
 **跟版：网关 0.76.0 —— 全流量面的网卡按主机指定（`InterfaceFlow:platform`）。**

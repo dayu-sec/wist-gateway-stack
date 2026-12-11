@@ -6,7 +6,7 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.75.2-alpha
+  value: v0.76.0-alpha
 - name: WEB_TAG
   value: v0.61.1-alpha
 - name: VM_TAG

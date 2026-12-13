@@ -3,6 +3,36 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.0-alpha] - 2026-12-13
+
+**跟版网关 0.77.0 / 知识库 0.19.0：Windows Server 主机进内容层。**
+
+此前 Windows 主机接入后“装上了、数据也上报了，但一个采集面都不开”—— 内容层的平台闭集
+只有 macos / linux。这一版把网关与知识库一起跟到位。
+
+### 变更
+
+- `GATEWAY_TAG` `v0.76.1-alpha` → **`v0.77.0-alpha`**：
+  - 内容平台闭集直接取契约 `DISCOVERY_PLATFORMS`（内容与发现同一份词表），
+    family / unit / pack / template / 采集就绪度一起认识 `windows`；
+  - 机器类别加 `WindowsServer`，windows 的基线类别落到它；
+  - 用途规则表的平台闭集复用同一份（手抄数组会让知识库补 windows 用途册时拒载整包）；
+  - 「每个平台必须有基线包」放宽为「**有单元的**平台必须有基线包」。
+- `KNOWLEDGE_PATH` `v0.18.0-alpha` → **`v0.19.0-alpha`**（顺带跨过 0.18.1）：
+  - windows：三个事件日志单元（System / Application / Security，进程内 EvtApi）、
+    `windows-base` 基线包、`windows-server` 模板、`windows-v1` 用途册；
+  - 0.18.1：覆盖网全流量面的网卡改成 `target = "platform"`（由网关按主机替换成 `iface:<名>`）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（两条值）。
+
+### 注意
+
+- **Windows 主机需要 `wist-agentd ≥ 0.62.0`**（Windows v1 首次发布在 0.62.0，最新 0.62.1）。
+  本栈不钉 agentd，走现有升级通道。
+- 初始知识包是 `-alpha`（成熟度 experimental），而 `KNOWLEDGE_ALLOWED_MATURITY` 产品默认
+  是 `stable,unknown` —— 要激活这份内容，在**站点覆盖层** `values/<system>/sys_value.yml` 里
+  加 `stable,unknown,alpha`（生产站请按需评估，不要盲改产品默认）。
+- `WEB_TAG` 不动（`v0.62.2-alpha` 已是最新）；`WPARSE_TAG` 不动。
+
 ## [0.19.69-alpha] - 2026-12-11
 
 **跟版网关 0.76.1 / 前端 0.62.2：改指定网卡当场生效，流面不再谎报。**

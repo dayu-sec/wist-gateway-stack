@@ -3,6 +3,27 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.2-alpha] - 2026-12-15
+
+**云资产采集页显示上次 / 下次自动采集时间。**
+
+### 变更
+
+- `GATEWAY_TAG` `v0.77.0-alpha` → **`v0.78.0-alpha`**：新增采集器调度状态上报端点
+  `POST /api/v1/harvest/schedule:report`（mTLS，独立端点不改 v1 既有报文）；
+  `harvest_worker` 记录 `last_auto_run_*` / `next_auto_run_at` / `schedule_reported_at`，
+  由 `GET /api/v1/admin/harvest/workers` 返回。
+- `WEB_TAG` `v0.62.2-alpha` → **`v0.63.0-alpha`**：「云资产采集」页 Worker 表新增
+  「自动采集」列，展示上次自动轮次时间 / 成功失败 / 失败原因与下次自动采集时间。
+- `HARVEST_TAG` `v0.10.0-alpha` → **`v0.11.0-alpha`**：常驻调度上报上次自动轮次
+  （定时 / 重试，不含手动）与下次定点（含抖动）；旧网关 404 时静默降级。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（三条值）。
+
+### 注意
+
+- 三个组件一起跟版；采集器升级后首次上报会刷新下次时间，上次时间在完成一轮自动采集后出现。
+- 其余组件镜像 tag 不变（`WPARSE_TAG` / `VM_TAG` / `KNOWLEDGE_PATH`）。
+
 ## [0.20.1-alpha] - 2026-12-15
 
 **跟版采集器 0.10.0：腾讯云子网补齐 NetworkAclId。**

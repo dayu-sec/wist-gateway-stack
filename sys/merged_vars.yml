@@ -6,9 +6,9 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.77.0-alpha
+  value: v0.78.0-alpha
 - name: WEB_TAG
-  value: v0.62.2-alpha
+  value: v0.63.0-alpha
 - name: VM_TAG
   value: v1.154.0
 - name: WPARSE_TAG
@@ -98,7 +98,7 @@ system:
 - name: GWLINKD_UPGRADE_PROJECT_DIR
   value: ''
 - name: HARVEST_TAG
-  value: v0.10.0-alpha
+  value: v0.11.0-alpha
 - name: HARVEST_CONFIG_DIR
   value: ./configs/harvest
 - name: HARVEST_RUN_DIR

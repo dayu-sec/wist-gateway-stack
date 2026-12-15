@@ -3,6 +3,24 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.1-alpha] - 2026-12-15
+
+**跟版采集器 0.10.0：腾讯云子网补齐 NetworkAclId。**
+
+### 变更
+
+- `HARVEST_TAG` `v0.9.0-alpha` → **`v0.10.0-alpha`**：
+  - 腾讯云 `DescribeSubnets` 对部分子网不返回 `NetworkAclId`（如关联默认 ACL）时，
+    每个地域额外分页调用 `DescribeNetworkAcls`，用 ACL 的 `SubnetSet` 反查补全；
+    子网响应自带的值优先，兜底失败只告警不阻断库存；
+  - 同步补充阿里云账号开通文档（RAM 策略与分域错误码）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（一条值）。
+
+### 注意
+
+- 新采集值要等下一轮采集发出快照后才进入 atlas（计算区 `wist-atlas ≥ 0.13.0` 已支持该字段）。
+- 其余组件镜像 tag 不变（`GATEWAY_TAG` / `WEB_TAG` / `WPARSE_TAG` / `VM_TAG`）。
+
 ## [0.20.0-alpha] - 2026-12-13
 
 **跟版网关 0.77.0 / 知识库 0.19.0：Windows Server 主机进内容层。**

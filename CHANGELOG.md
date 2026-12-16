@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.3-alpha] - 2026-12-16
+
+### 变更
+
+- `GATEWAY_TAG` `v0.78.0-alpha` → **`v0.80.0-alpha`**：
+  - 调查面新增 `logins`（登录历史调查）；
+  - 调查下发支持 `on_busy=queue`：同一主机已有未回执调查时按 FIFO 排队（最多 3 条等待，
+    不取代在飞那条），队列满仍回 409；
+  - `409 investigation_in_flight` 带 `retry_after_seconds` 与在飞命令；`202/409/429` 统一带
+    `quota.limit / remaining / reset_at`；机队视图新增 `investigation_runtime`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（`GATEWAY_TAG`）。
+
+### 注意
+
+- 宿主侧 `wist-gwlinkd` 不在本栈内：要让中心透传 `on_busy` 与调查运行态，需同时升级
+  `wist-gwlinkd ≥ 0.27.0-alpha`；旧 gwlinkd 忽略新字段，不影响基础调查。
+
 ## [0.20.2-alpha] - 2026-12-15
 
 **云资产采集页显示上次 / 下次自动采集时间。**

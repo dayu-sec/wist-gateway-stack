@@ -3,6 +3,20 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.7-alpha] - 2026-12-18
+
+### 变更
+
+- `GATEWAY_TAG` `v0.83.0-alpha` → **`v0.84.0-alpha`**：新增限时流量观测调查题目
+  `flow-watch`（issue #68），转发 `duration_seconds` / `cidrs` / `ports` / `ifname`
+  并在网关侧校验后夹紧下发。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
+### 注意
+
+- 限时流量观测需 `wist-agentd ≥ 0.69.2-alpha`（含到期 `partial_reason=expired` 与即时停采修复）
+  及 `wist-center ≥ 0.48.3-alpha`（开放面参数前置校验）。
+
 ## [0.20.6-alpha] - 2026-12-17
 
 ### 变更

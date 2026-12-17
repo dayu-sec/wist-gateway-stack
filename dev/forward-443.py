@@ -7,12 +7,12 @@ agentd 的 endpoint（不带端口的域名，隐式 443）连不上。macOS 上
 **一个 root 起的转发器**顶上 —— 网关本身仍以普通用户跑，`dev/configs/gateway` 的属主不受影响。
 
 **只搬字节，不碰 TLS**：证书、信任锚、SNI 全部原样透传给网关，agent 侧地址也不必带端口，
-所以 dev 与发布态在 agent 眼里是同一种形态。由 `dev/svc.sh start forward` 负责起停。
+所以宿主进程与发布态在 agent 眼里是同一种形态。按需手工启停。
 
 **代价（照实说）**：网关看到的对端地址会变成 `127.0.0.1` —— 所有 agent 挤进同一个限流桶，
 日志里也看不出真实来源。要保真实源 IP 就别用它，改用 pf 的 `rdr`（内核级重定向，保源地址）。
 
-用法（一般不用手敲，走 `svc.sh`）：
+用法：
     sudo python3 forward-443.py 443 3000 --pidfile /tmp/wist-gateway-forward.pid
 """
 

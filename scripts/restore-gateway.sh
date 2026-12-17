@@ -178,7 +178,6 @@ if [[ "${RESTART}" == "1" ]]; then
 else
   echo "  下一步：重启网关让新配置/证书生效 ——"
   echo "    发布态：${COMPOSE[*]} restart gateway"
-  echo "    开发态：./dev/svc.sh stop gateway && ./dev/svc.sh start gateway"
 fi
 
 # 恢复后自检：**只读**。上一步只保证「文件写回去了」，不保证它们互相一致

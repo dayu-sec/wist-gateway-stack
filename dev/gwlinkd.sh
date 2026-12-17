@@ -35,7 +35,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STACK_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
-# $WIST（crate 所在仓组根）—— 与 svc.sh 同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
+# $WIST（crate 所在仓组根）—— 与其它 dev 脚本同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 if [[ -d "${ROOT_DIR}/wist/wist-gateway" ]]; then
   ROOT_DIR="${ROOT_DIR}/wist"

@@ -10,7 +10,7 @@
 #   * 需先停 gwlinkd（运行中的常驻会不停写回凭据）；本脚本默认替你**停 → unlink → 再起回**，
 #     所以 unlink 完组件仍在（回到「等待页面接入请求」），不会只剩个停着的常驻。
 #
-# **gwlinkd 归系统服务**（`dev/svc.sh` 已不管它）：停 / 起走服务管理器
+# **gwlinkd 归系统服务**：停 / 起走服务管理器
 # （`launchctl bootout|bootstrap system/<label>` / `systemctl stop|start wist-gwlinkd`），
 # 它的 bin / config / pub 从**已装的服务定义**里读（与 `dev/install-gwlinkd-dev.sh` 同一口径）；
 # 没有服务定义时退回「老的 nohup 形态」（dev 的 config+pidfile）—— 那种只停，不自动起回。
@@ -37,7 +37,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACK_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-# $WIST（crate 所在仓组根）—— 与 svc.sh 同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
+# $WIST（crate 所在仓组根）—— 与其它 dev 脚本同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 if [[ -d "${ROOT_DIR}/wist/wist-gateway" ]]; then
   ROOT_DIR="${ROOT_DIR}/wist"

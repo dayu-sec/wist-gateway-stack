@@ -149,3 +149,9 @@ report_dir = "{{investigation_report_dir}}"
 # 可浏览的范围由网关侧白名单决定（见 wist-gateway `api/data_plane.rs`），不是整棵目录。
 [data_plane]
 work_dir = "/data-plane"
+
+# 第三方只读数据面（Atlas 快照：`GET /api/v1/open/atlas/snapshots/{kind}`）。
+# 缺省不配置 = 开放接口关闭（503），不会默认裸奔。推荐 `${SEC_OPEN_DATA_TOKEN}`。
+# 网关启动前需在 `.wist/sec-value.yml` 里给出 `open_data_token`（或改用自己的密钥）。
+# [open_data]
+# api_token = "${SEC_OPEN_DATA_TOKEN}"

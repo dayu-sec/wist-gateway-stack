@@ -11,7 +11,7 @@
 #   本脚本                 把 <crate>/target/{release,debug} 里刚编出来的二进制**拷到服务的位置**，
 #                          以**服务现有的发布态配置**重渲染定义 + 重启，供「我想让本机服务跑我刚改的代码」用。
 #
-# 注：gwlinkd 已**不再由 `dev/svc.sh` 管**（svc.sh 不构建/不起/不停它）—— 发布态与开发态都走系统服务。
+# 注：gwlinkd 走**系统服务**（发布态与开发态一致）。
 #
 # 它**只动二进制 + 服务定义**：不写配置、不碰注册态 / 凭据，enrollment 与 state 原样。可回滚。
 #
@@ -48,7 +48,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STACK_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
-# $WIST（crate 所在仓组根）—— 与 svc.sh 同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
+# $WIST（crate 所在仓组根）—— 与其它 dev 脚本同一套解析（脚本可能落在 wist/ 组内，也可能与组件同级）。
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 if [[ -d "${ROOT_DIR}/wist/wist-gateway" ]]; then
   ROOT_DIR="${ROOT_DIR}/wist"
@@ -64,7 +64,7 @@ CONF_ENV="WIST_GWLINKD_CONFIG"
 PUBCFG_ENV="WIST_GWLINKD_PUB_CONFIG"
 RELEASE_CONF="${STACK_ROOT}/configs/gwlinkd/gwlinkd.toml"
 RELEASE_PUB="${STACK_ROOT}/identity/gwlinkd/gwlinkd-pub.toml"
-# 退役的 nohup 形态留下的 pidfile（旧 svc.sh 写的）：只用来揭发“还在跑的老实例”，不再由它接管。
+# 退役的 nohup 形态留下的 pidfile（旧开发态脚本写的）：只用来揭发“还在跑的老实例”，不再由它接管。
 GWLINKD_LEGACY_PIDFILE="${STACK_ROOT}/dev/configs/gwlinkd/gwlinkd.pid"
 
 PROFILE="debug"
@@ -280,8 +280,8 @@ build() {
 }
 
 # gwlinkd 与**任何**其他实例（含老的 nohup 形态）都抢同一个 state 目录的 flock：
-# 老的 svc.sh 用 nohup 起的那个不归服务管理器管，它在跑，服务就永远起不来。
-# svc.sh 如今已不管 gwlinkd（不再写这个 pidfile）—— 这里只兜底清掉**以前留下的**那个残留进程。
+# 老的 nohup 形态不归服务管理器管，它在跑，服务就永远起不来；
+# 这里只兜底清掉**以前留下的**那个残留进程。
 release_legacy_console_instance() {
   echo "== 清理老的 nohup 形态残留（若有）=="
   local console_pid=""
@@ -490,5 +490,5 @@ note "日志    ${LOG_HINT}"
 note "状态    ./dev/install-gwlinkd-dev.sh --status"
 note "回滚    ./dev/install-gwlinkd-dev.sh --rollback"
 if [[ "${MODE}" == "install" && "${DRY_RUN}" != "1" ]]; then
-  note "卸载    \`${SUDO} ${SERVICE_BIN} service uninstall --system\`（svc.sh 已不管 gwlinkd）"
+  note "卸载    \`${SUDO} ${SERVICE_BIN} service uninstall --system\`"
 fi

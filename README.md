@@ -4,34 +4,31 @@
 
 本仓**只做编排**：网关的镜像/二进制制品来自 [`wist-gateway`](https://github.com/dayu-sec/wist-gateway) 仓的 release 流水线，这里引用它们并负责把它们连起来跑。
 
-## 两种运行方式
+## 运行方式
 
 - **发布态**：Docker 编排（gops 系统，`kind: docker-compose`），`gops run start` 拉起整个栈 —— 变量定义与本地化见「发布态」。
-- **开发态**：不依赖 Docker，用本地编译的二进制直接跑（`dev/`）。
+- **开发调试**：不重建镜像；宿主侧编译后把产物替换进运行中的容器（见 `wist-stack-layout` skill §9）。
 
-两者共享**同一份 wparse 业务配置**（`sys/data-plane/{conf,connectors,models,topology}` + 站点本地覆盖层 `sys/data-plane/wparse.local.toml`，在系统定义树 `sys/` 下；发布态只读挂载），环境差异（VictoriaMetrics 地址）通过 `WPARSE_VM_ENDPOINT` 注入，不产生两份配置漂移。
-**运行态各自独立**：发布态落 `data-plane-run/data`（`WPARSE_RUN_DATA`）与 `data-plane-run/.run`（`WPARSE_RUN_STATE`），开发态落 `data-plane-run/dev/{data,.run}` —— 两个引擎可以同时跑，不会互踩。
+`sys/data-plane/` 是 wparse 业务配置唯一源（发布态只读挂载），环境差异（VictoriaMetrics 地址）通过 `WPARSE_VM_ENDPOINT` 注入，不产生配置漂移；运行态落 `data-plane-run/data`（`WPARSE_RUN_DATA`）与 `data-plane-run/.run`（`WPARSE_RUN_STATE`）。
 
 ### 配置与运行态：谁分、谁不分
 
 一条判据：**这份东西「每个环境是否不同」**。
 
-- **`configs/` —— 必须分开**：分开发态 `dev/configs/*` 与发布态 `configs/*`。里面是**每环境不同**的量
+- **`configs/` —— 每部署一份**：发布态 `configs/*` 里是**每环境不同**的量
   （`admin_api_token`、`public_base_url`、`victoria_metrics_url`、`[content]` …）且含**密钥**，
-  两套无法共用，也**绝不入库**。两份同名 `wist-gateway.toml` 因此长得一模一样 —— 别照着翻错，
-  开发态用哪个认准 `./dev/svc.sh token`。
+  **绝不入库**。
 - **`identity/` —— 不分开（dev/prod 共用一份）**：站点身份（CA / 证书 / 私钥 / 对外域名）是**站点级**的，
   已从资源树里拆出来放**栈根** `identity/gateway/{public,private}`（前端那份是 `identity/web/{public,private}`）——
   这样换域名 / 重签叶证书只动**一处**，两边看到的是同一张 CA 与信任锚。配置里按相对配置目录的
-  `identity/public|private/…` 引用它（开发态靠 `dev/configs/gateway/identity` 这个 symlink 解析回栈根）。
+  `identity/public|private/…` 引用它。
 - **`sys/data-plane/` —— 不用分开**：`sys/data-plane/{conf,connectors,models,topology}` 是 warp-parse 的
-  **业务配置（只读种子）**，开发态与发布态**共用同一份**（发布态只读挂载）；站点本地覆盖层
+  **业务配置（只读种子）**，发布态只读挂载；站点本地覆盖层
   `sys/data-plane/wparse.local.toml`（管理面）同样随种子交付，但**不在** `conf/` 里。环境差异靠
   `WPARSE_VM_ENDPOINT` / `WPARSE_GATEWAY_ENDPOINT` 注入，不复制配置、也就不产生漂移。
 
-其中**运行态一律各自独立**（运行态不是配置）：网关 `dev/configs/gateway/state` ↔ `configs/gateway/state`
-（现在只剩每部署一份的 **store 库** —— 证书 / 私钥已在共享身份 `identity/` 里）；wparse
-`data-plane-run/dev/{data,.run}` ↔ `data-plane-run/{data,.run}` —— 两侧可同时跑、不互踩。
+运行态不是配置：网关 `configs/gateway/state`（每部署一份的 **store 库** —— 证书 / 私钥已在共享身份
+`identity/` 里）；wparse `data-plane-run/{data,.run}`。
 
 ## 组件
 
@@ -80,7 +77,7 @@
 > **单实例保障**（同一 work root 只能一个引擎；引擎自身没有这层保护）：容器 entrypoint 先用
 > `flock --verbose -n -E 75 -F /data/.run/.wparse.lock` 持锁，再把引擎交给 PID 1（`-F` 不 fork，所以
 > `docker stop` 的 SIGTERM 直达引擎、能优雅退出；拿不到锁时日志 `flock: failed to get lock`、容器 `Exited (75)`）。
-> 开发态 `dev/svc.sh` 的 wparse 启动用**同一位置**的锁（`<work-root>/.run/.wparse.lock`）并额外用
+> 宿主进程启动 wparse 时用**同一位置**的锁（`<work-root>/.run/.wparse.lock`）并额外用
 > `docker ps --filter volume=<work-root>` 探测容器。已知边界：macOS 上容器与宿主**不共享** flock
 > （work root 是 virtiofs），因此只做到“宿主能发现容器”；反方向靠**运行态目录隔离**（两者默认就不在同一处），
 > Linux 上同一内核同一 inode，flock 天然共享。
@@ -153,14 +150,10 @@ wist-gateway-stack/
     data-plane/               # wparse 工程（只读种子）：配置的唯一源（conf/connectors/models/topology + wparse.local.toml）
       conf/ connectors/ topology/ models/
       wparse.local.toml       # 站点本地覆盖层（admin_api）；在 conf/ 外，project_remote 不替换
-  data-plane-run/           # wparse 运行态根：发布态 data/ + .run/ + work/；开发态 dev/（都不入 git）
-  dev/                      # 开发态：单一入口 + 本地二进制
-    svc.sh                  # 起/停/看 全栈（vm | wparse | web | gateway）
+  data-plane-run/           # wparse 运行态根：data/ + .run/ + work/（都不入 git）
+  dev/                      # 开发辅助：一次性工具、本地二进制、回归测试
     setup-domain.sh         # 按需：切域名（建/复用 dev CA + 签叶证书 + 改配置）
     bin/                    # wparse 本地二进制
-    configs/                # 开发态：网关运行期资源（同 configs/ 的形状，但**开发态专用**；不入 git）
-      gateway/              # 开发态 wist-gateway.toml + state/（store 库）；admin token 在栈根 .wist/sec-value.yml
-                            #   其 identity 是指向栈根 ../../../identity/gateway 的 symlink（配置按相对路径读身份）
   identity/                 # **站点身份（dev/prod 共用一份）**：CA / 证书 / 私钥 / 对外域名；不入 git / 不入包
     gateway/{public,private}/  # 网关：CA、叶证书、agent CA、私钥（私）、wist-gateway-pub.toml（公）
     web/{public,private}/      # 前端（浏览器）侧：web CA + 叶证书（公）、CA 私钥（私）
@@ -181,7 +174,7 @@ wist-gateway-stack/
   README.md
 ```
 
-> **数据目录**：**开发态与发布态分开两个目录** —— 开发态（`./dev/svc.sh start`）落 `dev/configs/gateway/`，发布态挂 `configs/gateway/`（两边需要的值不同：`victoria_metrics_url`、`public_base_url`、是否装 `[content]` 等）。两者都是 `wist-gateway.toml` + `state/`（**现只剩 store 库**），与运行期临时目录分离，清 `.run` 不会丢 agents 注册表。**证书 / 私钥 / 信任锚不在这里**，而在 dev/prod 共用的栈根 `identity/gateway/{public,private}`（见上「谁分、谁不分」）。发布态通过 `sys/docker-compose.yml` 把 `configs/gateway` **按语义拆开**挂进容器：`wist-gateway.toml`、`knowledge/` 只读，`state/`（store 库 / agent 日志 / 安装包与知识库副本）、`logs/`（进程日志）**各自**读写挂到 `/config/...`；`./identity/gateway` 只读挂到 `/config/identity`。
+> **数据目录**：运行态挂 `configs/gateway/`（`victoria_metrics_url`、`public_base_url`、是否装 `[content]` 等每环境不同的量，含密钥）。它是 `wist-gateway.toml` + `state/`（**现只剩 store 库**），与运行期临时目录分离，清 `.run` 不会丢 agents 注册表。**证书 / 私钥 / 信任锚不在这里**，而在栈根 `identity/gateway/{public,private}`（见上「谁分、谁不分」）。发布态通过 `sys/docker-compose.yml` 把 `configs/gateway` **按语义拆开**挂进容器：`wist-gateway.toml`、`knowledge/` 只读，`state/`（store 库 / agent 日志 / 安装包与知识库副本）、`logs/`（进程日志）**各自**读写挂到 `/config/...`；`./identity/gateway` 只读挂到 `/config/identity`。
 
 > **持久化**：网关把 Agent 注册表与注册 Token 存在内嵌 SQLite 库里（默认 `configs/gateway/state/wist-gateway.db`，即已挂载的卷内），**不需要额外容器或端口**，compose 无需改动；schema 在启动时自动迁移。**这个库不用备份**：库丢了，持有效客户端证书的 agent 会在重连时自动重新登记（mTLS 自愈）——真正不可再生的只有 PEM（见「备份与恢复」）。若将来要多副本负载均衡，需换成共享数据库（网关支持用 `WIST_GATEWAY_DATABASE_URL` 指定 DSN，当前实现只支持 `sqlite:`）。
 
@@ -544,36 +537,7 @@ docker logs wist-gateway-stack-harvest-bootstrap   # 接入那一步：成功会
 > 券是**一次性**的（默认 24h，上限 7d），也是**短期**的：它**不进** `.wist/sec-value.yml` ——
 > 那里是 admin token、云账号 SecretId/Key 这类要轮换、要进备份的长期密钥。
 
-## 开发态（本地二进制）
-
-```bash
-# 唯一入口：构建一次 → 六个组件（VM/wparse/web/forward/gateway/gwlinkd）全部后台常驻
-./dev/svc.sh start
-./dev/svc.sh start --dry-run     # 先看会起哪些/跳过哪些（不启动）
-./dev/svc.sh status              # 看各组件当前状态
-./dev/svc.sh stop                # 逆序停全栈
-
-# 只操作某个组件（组件：vm | wparse | web | forward | gateway | gwlinkd）
-./dev/svc.sh start web           # 只重启前端（gateway 已在跑时）
-./dev/svc.sh stop gateway
-
-# 按需一次性工具（不属于 start 流程）
-./dev/setup-domain.sh <域名>     # 换域名（改配置 + 重签证书；改完需重启 gateway）
-```
-
-> `svc.sh` 与发布态的 `gops run start|stop|status` 对应：`start` 把六个组件（vm/wparse/web/forward/gateway/gwlinkd）
-> 全部**后台常驻**拉起、已在跑则跳过，**起完即返回**（不占终端）；整栈停止用 `./dev/svc.sh stop`。
-
-gwlinkd 是网关**宿主侧**的容器外常驻（随网关走，所以它在 `wist-gateway-stack` 仓）：把网关接入上级
-控制中心 —— 页面「链接上级」提交接入链接，它轮询网关取到后完成 `link-upstream → register`，此后走 mTLS。
-dev 态由 `./dev/svc.sh start` 带起它，**配置驱动**：读 `dev/configs/gwlinkd/gwlinkd.toml`（缺了会生成一份
-带注释的模板）—— 填 `control_center_endpoint` 等；页面路还要设 `gateway_self_endpoint` /
-`gateway_self_ca`。前提是本机中心已在跑（`wist-center-stack` 的 `./dev/svc.sh start`）。停用
-`./dev/svc.sh stop gwlinkd`。
-
-`svc.sh start gateway` 会自动做这几件事：**启动时 `cargo build` 一次 `wist-gateway` 与 `wist-agentd`**（保证跑的是当前源码，`--no-build` / `SKIP_BUILD=1` 可跳过）；缺配置就调 `wist-gateway init-config` 生成到 `dev/configs/gateway/`；缺 TLS 证书就 `openssl` 签一张叶证书；**并把信任锚写进 `[agent] trust_bundle_file`**（跑过 `dev/setup-domain.sh` 就有 `gateway-ca.crt.pem`，锚 = CA 根；没有就退回叶证书自身；供 install.sh 内嵌 `--cacert` 用）。
-
-前置：本地有 Rust 工具链（脚本会 `cargo build` `wist-gateway` / `wist-agentd`）、`wist-gateway-web/node_modules`（先 `npm install`）、`dev/bin/` 里有 wparse 二进制。日志：`/tmp/wist-gateway-server.log`、`/tmp/wist-gateway-web.log`。
+## 开发辅助与本地自检
 
 ### 本地自检（改脚本前先跑）
 
@@ -644,7 +608,7 @@ wist-gateway-stack-<tag>.tar.gz
 > **发版前请在 Linux 预演机跑一次 `./dev/verify-on-linux.sh`**（上一版 → 当前工作树）。
 > 包里 `scripts/lib/local-gates.sh` 的本地门禁跑在 `gops sys localize` 的 ⓿/⑥/⑦ 层，
 > 这三层**开发机（macOS）与 CI 都到不了**；`lint.sh` / `tests/*.test.sh` / `perms --check --config-only`
-> 只能证明脚本自身正确，证不了「新包会不会把自己的升级拦下来」。用法与坑见 [dev/README.md](dev/README.md#发版前预演升级一遍自己verify-on-linuxsh)。
+> 只能证明脚本自身正确，证不了「新包会不会把自己的升级拦下来」。用法与坑见 `dev/verify-on-linux.sh` 文件头。
 
 包里**含 `sys/configs/web/nginx.conf.tpl`**（前端站点配置随仓走）**但不含任何私钥/证书**：站点身份（`identity/gateway/`、`identity/web/`）与运行配置（`configs/gateway/`、`configs/web/`）都在目标机现场生成。下载解压后跑一次 `gops sys update && gops sys localize` 即可（备料 + 渲染 + 页面证书一步到位，见「发布态 A」）。
 
@@ -652,8 +616,8 @@ wist-gateway-stack-<tag>.tar.gz
 
 wparse 里指向 VictoriaMetrics 的端点用 `${WPARSE_VM_ENDPOINT}` 占位，由运行环境注入：
 
-- 开发态：`svc.sh` 起 wparse 时默认 `http://127.0.0.1:18429`。
 - 发布态：compose 注入 `http://victoria-metrics:8428`。
+- 宿主进程调试时按需设 `WPARSE_VM_ENDPOINT=http://127.0.0.1:18429`。
 
 **中心信任锚是可选的**（`identity/gwlinkd/control-center.pem`）：公网 CA 的中心不需要它，中心还没接入时也不存在。
 compose **不挂单文件**，只挂投影目录 `identity/gwlinkd/trust/`（`init-gwlinkd-pub.sh` 建目录并投影；没有 CA 就留空），
@@ -694,4 +658,3 @@ docker 会把**缺失的 bind 文件源**静默建成同名空目录，而 wpars
 - **只搬身份**：`restore-gateway.sh --pem-only` 只恢复 `.pem`（CA / 叶证书 / 私钥），跳过 toml / value.json / 库。**注意**：库里存着 agent 的**凭据**，只搬 PEM 会让老 agent **401**。
 - 两级都**不含**（都可重生成/重导入）：指标历史（VictoriaMetrics 卷）、安装包缓存、页面证书、`content/`。
 - 恢复后重启网关即可，持有效证书的 agent **自动回来，无需逐台重装**。
-- 开发态：身份就是栈根这份共享身份，`./scripts/backup-gateway.sh --from .` 即可收身份（+ 渲染配置）；注意 dev 的**运行态**（`dev/configs/gateway/state/` 下的 store 库）不在这套相对栈根的固定条目里。

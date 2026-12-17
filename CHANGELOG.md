@@ -3,6 +3,21 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.6-alpha] - 2026-12-17
+
+### 变更
+
+- `GATEWAY_TAG` `v0.82.0-alpha` → **`v0.83.0-alpha`**：依赖 `wist-contracts 0.19`，
+  内网关注来源 `InternalFlow` 改名 `WatchFlow`（issue #68）。
+- `KNOWLEDGE_PATH` `v0.20.0-alpha` → **`v0.21.0-alpha`**：单元改名
+  `linux-watch-flow`（`catalog_version 37`），配套 `wist-gateway ≥ 0.83.0`。
+- `sys/merged_vars.yml` 由 `gops sys resolve` 重新生成。
+
+### 注意
+
+- 内网关注面采集需 `wist-agentd ≥ 0.68.0-alpha`（授权 `kind = "WatchFlow"`）；
+  已授权的旧 `InternalFlow` 工作需重新授权。
+
 ## [0.20.5-alpha] - 2026-12-17
 
 ### 变更

@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.5-alpha] - 2026-12-17
+
+### 变更
+
+- `GATEWAY_TAG` `v0.81.0-alpha` → **`v0.82.0-alpha`**：依赖 `wist-contracts 0.18.2`，识别 `InternalFlow`
+  内网关注来源（issue #68）。
+- `KNOWLEDGE_PATH` `v0.19.0-alpha` → **`v0.20.0-alpha`**：知识库新增 `linux-internal-flow` 单元
+  （`catalog_version 36`），配套 `wist-gateway ≥ 0.82.0`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+- 移除开发态 `dev/svc.sh` 及 `dev/README.md`、`dev/push-images.sh`，精简 README 与脚本中对其的引用。
+- 网关配置模板补充注释掉的 `[open_data]`（第三方只读数据面）示例。
+
+### 注意
+
+- 内网关注面采集需 `wist-agentd ≥ 0.67.0-alpha`；证据存储需 `wist-evidence ≥ 0.9.0-alpha`
+  （新增 `internal_flow_session` 表）。
+
 ## [0.20.4-alpha] - 2026-12-17
 
 ### 变更

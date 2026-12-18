@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.9-alpha] - 2026-12-18
+
+### 变更
+
+- `GATEWAY_TAG` `v0.84.0-alpha` → **`v0.85.0-alpha`**：调查定义正交化 ——
+  调查收敛为 7 个 `EvidenceTable` 题面，迁出诊断 / 限时观测 / 事实抽取三条独立通道，
+  并按题面强类型校验参数（拒绝跨题/未知参数）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
+### 注意
+
+- 新迁出通道需配套 `wist-gwlinkd >= 0.28.0-alpha`、`wist-agentd >= 0.70.0-alpha`；
+  调查报告新增证据 `kind` 需 `wist-evidence >= 0.10.0-alpha`；
+  中心管理面/开放面需 `wist-center >= 0.50.0-alpha`。
+- 控制台前端当前仍是 `v0.66.0-alpha`（菜单拆分 P5 尚未发布）：
+  旧调查入口会收到网关返回的题面迁移提示。
+
 ## [0.20.8-alpha] - 2026-12-18
 
 ### 变更

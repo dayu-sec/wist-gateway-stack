@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.21.0-alpha] - 2026-12-19
+
+### 变更
+
+- `GATEWAY_TAG` `v0.85.0-alpha` → **`v0.86.0-alpha`**：升级计划支持放弃 / 取消，
+  Atlas 数据快照开放读口，审批终端安装包含 `wist-approve-svc`，管理面 TLS 统一 P-384。
+- `WEB_TAG` `v0.66.0-alpha` → **`v0.67.0-alpha`**：侧边栏与授权页重排、主机链接页、
+  单机调查 / 处置授权、升级新建 / 放弃计划、知识库并入采集指南、`安装包` 改名「制品管理」。
+- 栈证书脚本统一 EC P-384（CA / 叶证书，`keyUsage` 仅 `digitalSignature`）。
+- 新增 `gx run test` 入口与 `dev/tests/run-all.sh`，统一跑 `dev/tests/*.test.sh`；
+  ivsrep 测试在无上游仓时回落栈种子，data-plane 配置测试在 wparse 版本落后时明确跳过。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.20.9-alpha] - 2026-12-18
 
 ### 变更

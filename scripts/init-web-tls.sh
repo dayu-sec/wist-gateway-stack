@@ -78,8 +78,9 @@ if [[ -n "${WEB_CA_CRT:-}" && -n "${WEB_CA_KEY:-}" ]]; then
 elif [[ -f "$CA_KEY" && -f "$CA_CRT" ]]; then
   note "复用已有 web CA：${CA_CRT}"
 else
-  openssl req -x509 -newkey rsa:4096 -nodes -sha256 \
-    -keyout "$CA_KEY" -out "$CA_CRT" -days "$CA_DAYS" \
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$CA_KEY" >/dev/null 2>&1
+  openssl req -x509 -new -key "$CA_KEY" -sha384 \
+    -out "$CA_CRT" -days "$CA_DAYS" \
     -subj "/CN=Wist Gateway Web CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
@@ -111,21 +112,21 @@ else
     note "已有叶证书与当前 CA 不对应或缺域名 ${DOMAIN}，重签"
   fi
   if [[ ! -f "$KEY" ]]; then
-    openssl genrsa -out "$KEY" 2048 >/dev/null 2>&1
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$KEY" >/dev/null 2>&1
     chmod 600 "$KEY"
   fi
   ext="${PRIV}/.leaf.ext"
   csr="${PRIV}/.leaf.csr"
   cat >"$ext" <<EOF
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
 subjectAltName=DNS:${DOMAIN},DNS:localhost,IP:127.0.0.1
 EOF
   openssl req -new -key "$KEY" -out "$csr" -subj "/CN=${DOMAIN}" >/dev/null 2>&1
   openssl x509 -req -in "$csr" -CA "$CA_CRT" -CAkey "$CA_KEY" \
     -CAserial "$SRL" -CAcreateserial \
-    -out "$CRT" -days "$CERT_DAYS" -sha256 -extfile "$ext" >/dev/null 2>&1
+    -out "$CRT" -days "$CERT_DAYS" -sha384 -extfile "$ext" >/dev/null 2>&1
   rm -f "$csr" "$ext"
   note "已用 web CA 签发叶证书：${CRT}（SAN: ${DOMAIN},localhost,127.0.0.1）"
 fi

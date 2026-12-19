@@ -25,7 +25,11 @@ STACK_ROOT="$(cd "$(dirname "${SELF}")/../.." && pwd)"
 DEV_ROOT="$(cd "${STACK_ROOT}/.." && pwd)"
 WPARSE="${WPARSE:-${STACK_ROOT}/dev/bin/wparse}"
 DATA_PLANE="${STACK_ROOT}/sys/data-plane"
-WP_RULES="${WP_RULES:-${DEV_ROOT}/wp-rules}"
+# 上游仓存在（发布前本地联调）就用上游；不存在时回落到栈里的种子（与 agent-uplink-flow.test.sh 同口径）。
+WP_RULES="${WP_RULES:-}"
+if [[ -z "${WP_RULES}" ]]; then
+  if [[ -d "${DEV_ROOT}/wp-rules" ]]; then WP_RULES="${DEV_ROOT}/wp-rules"; else WP_RULES="${DATA_PLANE}"; fi
+fi
 
 if [[ ! -x "${WPARSE}" ]]; then
   echo "skip: wparse not found or not executable: ${WPARSE}" >&2

@@ -210,8 +210,9 @@ if [[ -n "${GATEWAY_CA_CRT:-}" && -n "${GATEWAY_CA_KEY:-}" ]]; then
 elif [[ -f "$CA_KEY" && -f "$CA_CRT" ]]; then
   note "复用已有 CA：${CA_CRT}"
 else
-  openssl req -x509 -newkey rsa:4096 -nodes -sha256 \
-    -keyout "$CA_KEY" -out "$CA_CRT" -days "$CA_DAYS" \
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$CA_KEY" >/dev/null 2>&1
+  openssl req -x509 -new -key "$CA_KEY" -sha384 \
+    -out "$CA_CRT" -days "$CA_DAYS" \
     -subj "/CN=Wist Gateway CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
@@ -233,8 +234,9 @@ if [[ -n "${AGENT_CA_CRT:-}" && -n "${AGENT_CA_KEY:-}" ]]; then
 elif [[ -f "$AGENT_CA_KEY_FILE" && -f "$AGENT_CA_CRT_FILE" ]]; then
   note "复用已有 agent CA：${AGENT_CA_CRT_FILE}"
 else
-  openssl req -x509 -newkey rsa:4096 -nodes -sha256 \
-    -keyout "$AGENT_CA_KEY_FILE" -out "$AGENT_CA_CRT_FILE" -days "$AGENT_CA_DAYS" \
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$AGENT_CA_KEY_FILE" >/dev/null 2>&1
+  openssl req -x509 -new -key "$AGENT_CA_KEY_FILE" -sha384 \
+    -out "$AGENT_CA_CRT_FILE" -days "$AGENT_CA_DAYS" \
     -subj "/CN=Wist Agent CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
@@ -280,21 +282,21 @@ else
     note "已有叶证书与当前 CA 不对应或缺域名，重签"
   fi
   if [[ ! -f "$TLS_KEY" ]]; then
-    openssl genrsa -out "$TLS_KEY" 2048 >/dev/null 2>&1
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$TLS_KEY" >/dev/null 2>&1
     chmod 600 "$TLS_KEY"
   fi
   ext="$PRIV/.leaf.ext"
   csr="$PRIV/.leaf.csr"
   cat >"$ext" <<EOF
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
 subjectAltName=DNS:${domain},DNS:localhost,IP:127.0.0.1
 EOF
   openssl req -new -key "$TLS_KEY" -out "$csr" -subj "/CN=${domain}" >/dev/null 2>&1
   openssl x509 -req -in "$csr" -CA "$CA_CRT" -CAkey "$CA_KEY" \
     -CAserial "$PRIV/gateway-ca.crt.srl" -CAcreateserial \
-    -out "$TLS_CRT" -days "$CERT_DAYS" -sha256 -extfile "$ext" >/dev/null 2>&1
+    -out "$TLS_CRT" -days "$CERT_DAYS" -sha384 -extfile "$ext" >/dev/null 2>&1
   rm -f "$csr" "$ext"
   note "已用 CA 签发网关叶证书：${TLS_CRT}（SAN: ${domain},localhost,127.0.0.1）"
 fi

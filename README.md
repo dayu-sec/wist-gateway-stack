@@ -544,6 +544,7 @@ docker logs wist-gateway-stack-harvest-bootstrap   # 接入那一步：成功会
 ```bash
 ./dev/lint.sh                    # shellcheck（错误/警告 + 反引号 SC2006），CI 跑的是同一条命令
 ./dev/check-compose-mounts.sh    # 嵌套挂载：子挂载点必须能在宿主上建起来（改 compose 必跑）
+gx run test                      # 统一入口：跑 dev/tests/run-all.sh（全部 dev/tests/*.test.sh）
 dev/tests/*.test.sh              # 脚本回归测试：**故意用守护进程的最小 PATH** 跑
 cargo test --manifest-path tools/stackcheck/Cargo.toml   # 检查器单测（通用引擎在 wist-stack-tools/stackcheck-core）
 ```

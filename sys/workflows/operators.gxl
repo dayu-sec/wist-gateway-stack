@@ -197,4 +197,11 @@ mod operators {
     gx.cmd ( "WIST_STACKCHECK_SKIP_STAMP=1 ./scripts/check-stack.sh" );
   }
 
+  // 回归测试（`gx run test`）：统一入口。
+  // 不在 GXL 里维护清单：脚本自己遍历 `dev/tests/*.test.sh`（与 CI 跑的是同一批）。
+  // 只覆盖本栈脚本；组件仓的 cargo / npm 测试仍由各自的发布门禁负责。
+  flow test {
+    gx.cmd ( "./dev/tests/run-all.sh" );
+  }
+
 }

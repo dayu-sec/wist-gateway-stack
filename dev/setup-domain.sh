@@ -188,8 +188,9 @@ PY
     if [[ -f "${CA_KEY}" && -f "${CA_CRT}" ]]; then
       note "复用已有 CA：${CA_CRT}"
     else
-      openssl req -x509 -newkey rsa:4096 -nodes -sha256 \
-        -keyout "${CA_KEY}" -out "${CA_CRT}" -days 3650 \
+      openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "${CA_KEY}" >/dev/null 2>&1
+      openssl req -x509 -new -key "${CA_KEY}" -sha384 \
+        -out "${CA_CRT}" -days 3650 \
         -subj "/CN=Wist Gateway Dev CA" \
         -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
         -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
@@ -208,14 +209,14 @@ PY
 
   cat >"${LEAF_EXT}" <<EOF
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
 subjectAltName=${SAN}
 EOF
 
   # ③ 叶证书。私钥是耗材：已存在就复用（轮换应该是刻意的，不该是脚本的副作用）。
   if [[ ! -f "${LEAF_KEY}" ]]; then
-    openssl genrsa -out "${LEAF_KEY}" 2048 >/dev/null 2>&1
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "${LEAF_KEY}" >/dev/null 2>&1
     chmod 600 "${LEAF_KEY}"
   fi
   CSR="${IDENTITY_PRIVATE}/.admin-tls.csr.pem"
@@ -224,12 +225,12 @@ EOF
     # 序列号文件（.srl）也要落私钥目录（不在公开的 CA 证书目录里）。
     openssl x509 -req -in "${CSR}" -CA "${CA_CRT}" -CAkey "${CA_KEY}" \
       -CAserial "${IDENTITY_PRIVATE}/gateway-ca.crt.srl" -CAcreateserial \
-      -out "${LEAF_CRT}" -days 397 -sha256 -extfile "${LEAF_EXT}" >/dev/null 2>&1
+      -out "${LEAF_CRT}" -days 397 -sha384 -extfile "${LEAF_EXT}" >/dev/null 2>&1
     rm -f "${CSR}"
     note "用 CA 签出叶证书：${LEAF_CRT}（SAN: ${SAN}）"
   else
     openssl x509 -req -in "${CSR}" -signkey "${LEAF_KEY}" \
-      -out "${LEAF_CRT}" -days 397 -sha256 -extfile "${LEAF_EXT}" >/dev/null 2>&1
+      -out "${LEAF_CRT}" -days 397 -sha384 -extfile "${LEAF_EXT}" >/dev/null 2>&1
     rm -f "${CSR}"
     note "自签叶证书：${LEAF_CRT}（--no-ca：叶证书同时是信任锚）"
   fi

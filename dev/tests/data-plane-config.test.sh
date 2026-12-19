@@ -21,6 +21,21 @@ if [[ ! -x "${WPARSE}" ]]; then
 fi
 [[ -d "${DATA_PLANE}" ]] || { echo "missing data-plane: ${DATA_PLANE}" >&2; exit 1; }
 
+# 本门禁验的是**当前发布种子**能否被同代 wparse 装载；本机 dev/bin/wparse 落后于
+# WPARSE_TAG 时会因新键（如 drop_when_error）在旧引擎不认而假红 —— 版本不够就明确跳过。
+required_tag="$(sed -n '/^- name: WPARSE_TAG$/{n;s/^  value: *//p;}' "${STACK_ROOT}/sys/merged_vars.yml" | head -n 1)"
+have_tag="$("${WPARSE}" --version 2>/dev/null | sed -n 's/^tag:v\{0,1\}//p' | head -n 1)"
+if [[ -n "${required_tag}" && -n "${have_tag}" ]]; then
+  read -r have_major have_minor have_patch <<<"$(printf '%s' "${have_tag}" | sed -E 's/^([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/')"
+  read -r req_major req_minor req_patch <<<"$(printf '%s' "${required_tag}" | sed -E 's/^([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/')"
+  if [[ "${have_major}" =~ ^[0-9]+$ && "${req_major}" =~ ^[0-9]+$ ]]; then
+    if (( have_major < req_major || (have_major == req_major && (have_minor < req_minor || (have_minor == req_minor && have_patch < req_patch))) )); then
+      echo "skip: wparse ${have_tag} 低于本栈 WPARSE_TAG ${required_tag}（更新 dev/bin/wparse，或用 WPARSE= 指向同代二进制）" >&2
+      exit 0
+    fi
+  fi
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT INT TERM
 WORK="${TMP}/work"

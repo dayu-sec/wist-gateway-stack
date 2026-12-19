@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.22.0-alpha] - 2026-12-19
+
+### 变更
+
+- `GATEWAY_TAG` `v0.86.0-alpha` → **`v0.87.0-alpha`**：知识库旧版目录工作批量对齐接口
+  `POST /api/v1/admin/knowledge/locks:reconcile`（`dry_run` 缺省 true；等价只重贴
+  `catalog_version` 不打扰 Agent，收缩自动应用，范围扩张需 `allow_expand: true`，
+  派生失败保留原锁并给出原因；支持 `agent_id` / `family` 过滤）。
+- `WEB_TAG` `v0.67.0-alpha` → **`v0.68.0-alpha`**：知识库页「锁在旧版目录的工作」支持
+  预演与一键应用等价/收缩项、列出需确认的扩张项与失败原因；修复调查页无参数题面
+  默认携带 `top` 被网关以 `investigation_bad_params` 拒绝，并展示网关 `detail`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.21.0-alpha] - 2026-12-19
 
 ### 变更

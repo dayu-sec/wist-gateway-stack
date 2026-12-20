@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.25.0-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.90.1-alpha` → **`v0.91.0-alpha`**：目录更新时，已删除采集面的旧常驻工作
+  在对齐中归为 `retired` 并自动退场（预演只报告，应用时撤回并通知 Agent）；对齐结果新增
+  `retired` 计数与明细。
+- `WEB_TAG` `v0.71.0-alpha` → **`v0.72.0-alpha`**：单机「链接」页改名「工作状态」并排第一位，
+  新增工作与任务面板（常驻工作 / 本机残留 / 采集任务 / 一次性任务）、更新任务、
+  撤销历史任务与单条撤回；主机名统一小写；知识库页旧锁口径修正与 `retired` 展示。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.24.1-alpha] - 2026-12-20
 
 ### 变更

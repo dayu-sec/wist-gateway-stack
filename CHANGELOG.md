@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.23.0-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.87.0-alpha` → **`v0.89.0-alpha`**：采集正交化收尾与敏感度 v3 物化、
+  采集结果去旧 `status` / `detail` 兼容字段、删除 `WorkProposal` / `proposal_id`、
+  敏感度租户覆盖变更重算已有工作。
+- `WEB_TAG` `v0.68.0-alpha` → **`v0.70.0-alpha`**：采集状态与工作视图对齐新模型，
+  去掉旧字段回退与 `proposalId`，补充 D10 `collection_targets` 与采集面正交轴展示。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.22.0-alpha] - 2026-12-19
 
 ### 变更

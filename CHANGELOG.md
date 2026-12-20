@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.27.0-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.91.1-alpha` → **`v0.93.0-alpha`**：Windows 机器远程安装（`install.ps1`、
+  `windows_install_code`、zip 安装包身份 / 兼容性解析）；并含 0.92.0 的 `wist-contracts 0.24` /
+  `SysmonFlow` 与 `windows-flow` 知识单元配套口径。
+- `WEB_TAG` `v0.73.0-alpha` → **`v0.74.0-alpha`**：安装页新增 Windows 栏（PowerShell token / 重装标记，
+  重装与批量同形），安装包录入支持 Windows 槽位（可留空），GitHub Release 一键解析覆盖 4 平台。
+- `sys/merged_vars.yml` 同步更新（与 `sys/setting/vars.yml` 一致）。
+
 ## [0.26.0-alpha] - 2026-12-20
 
 ### 变更

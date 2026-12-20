@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.24.1-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.90.0-alpha` → **`v0.90.1-alpha`**：网关镜像发布改为单一多架构 tag，
+  不再发布 `-amd64` / `-arm64` 单平台镜像。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.24.0-alpha] - 2026-12-20
 
 ### 变更

@@ -3,6 +3,21 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.24.0-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.89.0-alpha` → **`v0.90.0-alpha`**：采集面收敛至 19 面 / 40 单元，
+  删除空转与冗余采集面（`MiscSystem` / `NetworkService` / `NetworkFirewall` / `PrivacyTcc` /
+  `GatekeeperQuarantine` / `DevToolchain` / `ComputeWorkload` / `BackupJob`）；
+  明确 `CrashPanic` / `KernelSystem` / `RebootPower` 归属，新增 `linux-crash-panic-dmesg` 兜底单元，
+  下线 `dmesg:nvidia-xid`。
+- `WEB_TAG` `v0.70.0-alpha` → **`v0.71.0-alpha`**：采集面分组重组为 5 组
+  （主机与操作系统、认证与安全、网络、数据与应用、容器与计算）。
+- `KNOWLEDGE_PATH` `v0.21.0-alpha` → **`v0.23.0-alpha`**：知识库目录同步 `catalog_version = 42`，
+  19 面 / 40 单元全部 `active`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.23.0-alpha] - 2026-12-20
 
 ### 变更

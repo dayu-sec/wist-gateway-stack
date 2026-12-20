@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.25.1-alpha] - 2026-12-20
+
+### 变更
+
+- `GATEWAY_TAG` `v0.91.0-alpha` → **`v0.91.1-alpha`**：P1 契约口径同步（采集日志落盘的
+  `family` / `unit` 注释与依赖 `wist-contracts 0.23.1`）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.25.0-alpha] - 2026-12-20
 
 ### 变更

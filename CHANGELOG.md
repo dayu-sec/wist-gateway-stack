@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.26.0-alpha] - 2026-12-20
+
+### 变更
+
+- `WEB_TAG` `v0.72.0-alpha` → **`v0.73.0-alpha`**：工作授权页新增「任务知识更新」tab
+  （全机队对齐旧版采集目录常驻工作，按 Agent 实例汇总工作/任务与偏离原因）；知识库页移除
+  「锁在旧版目录的工作」卡片与「最近切换」区块；采集面大类与平台筛选的选中态增强。
+- `GATEWAY_TAG` 保持 `v0.91.1-alpha`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.25.1-alpha] - 2026-12-20
 
 ### 变更

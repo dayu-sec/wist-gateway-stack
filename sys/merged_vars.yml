@@ -8,7 +8,7 @@ system:
 - name: GATEWAY_TAG
   value: v0.91.1-alpha
 - name: WEB_TAG
-  value: v0.72.0-alpha
+  value: v0.73.0-alpha
 - name: VM_TAG
   value: v1.154.0
 - name: WPARSE_TAG

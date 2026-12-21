@@ -564,7 +564,8 @@ cargo test --manifest-path tools/stackcheck/Cargo.toml   # 检查器单测（通
 > 的行回 204，**一条序列都不建**，而 wparse 日志 0 条 ERROR（引擎侧 wp-labs/wp-motor#117）。
 > **判据不在本仓、也不在 gops**：已经向上游要 `wparse check`（wp-labs/warp-parse#375），
 > 引擎自己用同一个 loader 判，结论永远与运行时一致。本仓只负责三处“叫它跑”：
-> `scripts/check-data-plane.sh`（localize ⑦a，一次命令行容器，跑种子 + 工作根）、
+> `scripts/check-data-plane.sh`（localize ⑦a，薄壳；逻辑在 `wist-stackcheck data-plane`，
+> 即 `tools/stackcheck/src/data_plane.rs`，一次命令行容器，跑种子 + 工作根）、
 > 同样脚本的 CI 一步、以及 **容器入口 `exec` 之前那次自检（失败即拒绝启动）**。
 > 两处都有特性探测：镜像还没带 `check` 时只提示、不拦（升 `WPARSE_TAG` 后自动生效）。
 

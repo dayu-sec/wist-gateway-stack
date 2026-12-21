@@ -14,6 +14,8 @@ TLS SAN、宿主端口、镜像可达。组件配置键的语义不在这里（�
 
 用法：
   wist-stackcheck [--root <栈根>] [--format text|json] [--result <文件>] [--only <前缀>]
+  wist-stackcheck data-plane [--root <栈根>] [--image <ref>] [--seed <dir>] [--work <dir>]
+                                数据面配置自检（见 `wist-stackcheck data-plane --help`）
 
 选项：
   --root <dir>     栈根（含 sys/ configs/ packages/ identity/），缺省 = 当前目录
@@ -34,6 +36,12 @@ TLS SAN、宿主端口、镜像可达。组件配置键的语义不在这里（�
 ";
 
 fn main() -> ExitCode {
+    // 数据面配置自检是独立子命令：参数、输出和退出码语义与 stack-check 不同，
+    // 不混进 core 的 `--gate` / Flow Result 契约；仍复用同一个预编译二进制，
+    // CI 不需要额外构建/打包产物。
+    if std::env::args().nth(1).as_deref() == Some("data-plane") {
+        return wist_stackcheck::data_plane::run_cli(std::env::args().skip(2));
+    }
     wist_stackcheck_core::cli::run(
         USAGE,
         format!(

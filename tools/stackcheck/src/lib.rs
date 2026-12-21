@@ -8,6 +8,7 @@
 //! 输出对齐 `gops run diagnose` 的 Flow Result v1（`schema_version` + `checks[]`）。
 
 pub mod checks;
+pub mod data_plane;
 
 pub use wist_stackcheck_core::checks::*;
 pub use wist_stackcheck_core::schema::{self as schema_api, Schema};

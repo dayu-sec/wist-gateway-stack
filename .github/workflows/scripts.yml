@@ -13,18 +13,30 @@ on:
       - "scripts/**"
       - "dev/**"
       - "sys/**"
+      - "tools/stackcheck/**"
       - ".github/workflows/scripts.yml"
   pull_request:
     paths:
       - "scripts/**"
       - "dev/**"
       - "sys/**"
+      - "tools/stackcheck/**"
       - ".github/workflows/scripts.yml"
 
 permissions:
   contents: read
 
 jobs:
+  # Rust 检查器的单元测试（数据面自检逻辑也在 `tools/stackcheck/src/data_plane.rs`）。
+  # 与 release.yml 的 stackcheck-test 同一条命令，PR 阶段就能拦住逻辑回归。
+  stackcheck-test:
+    name: Test stackcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --manifest-path tools/stackcheck/Cargo.toml --locked
+
   # 静态检查：`dev/lint.sh`（CI 与本地同一条命令）。
   # 为什么单独一个 job：它只需要 ubuntu 一台，不必跑两次（macOS 那台很贵）。
   lint:

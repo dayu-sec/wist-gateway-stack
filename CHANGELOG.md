@@ -3,6 +3,20 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.27.1-alpha] - 2026-12-21
+
+### 变更
+
+- 修复全新安装首次 `localize` 时数据面自检误报：工作根尚未由容器铺开种子（只有
+  `init-wparse-admin` 预建的嵌套挂载点）时不再把空壳当成配置检查，避免 `localize` 被
+  `/work/conf/wparse.toml` 读取失败阻断。
+- 数据面自检逻辑迁入 Rust（`wist-stackcheck data-plane`，`scripts/check-data-plane.sh` 保留为选平台
+  二进制 / `cargo run` 回落的薄壳），原判定分支与退出码语义不变，并补充 26 项 Rust 单元回归测试。
+- 工作根先做骨架状态判定：未初始化空壳跳过（种子已单独检查），半初始化、路径不是目录、无权限读取时
+  直接明确报错退出；缺失或损坏的种子目录在启动检查容器前拦截，避免 Docker 以 root 在宿主创建同名目录。
+- `.env` 读取失败与缺变量分开报错，路径含空格时 `-v` 参数保持完整；
+  CI `scripts.yml` 新增 `stackcheck-test` 并纳入 `tools/stackcheck/**` 触发路径。
+
 ## [0.27.0-alpha] - 2026-12-20
 
 ### 变更

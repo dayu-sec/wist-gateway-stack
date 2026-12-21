@@ -44,10 +44,6 @@ fn root_value<'a>(doc: &'a toml::Value, key: &str) -> Option<&'a toml::Value> {
 // ⚠ 这里**不重新实现** SAN 解析：直接执行随包的 `scripts/lib/tls-san.sh`。
 //    判据必须与真正跑的代码是**同一份实现**，否则又会变成「检查器说行、脚本说不行」的死锁。
 
-
-
-
-
 /// 用某个 `PATH` 读网关叶证书 SAN 的结果。
 enum SanProbe {
     /// 还没有叶证书（首次部署，localize 会签）。
@@ -109,7 +105,6 @@ fn probe_san(stack: &Stack, cert: Option<&Path>, path: Option<&OsStr>) -> SanPro
     }
     SanProbe::Read(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
-
 
 /// `prereq.tls_san_reader`：证书脚本在这台机器上读得出 SAN 吗。
 pub fn prereq_tls_san(stack: &Stack) -> Vec<Finding> {
@@ -823,7 +818,6 @@ fn root_str_of(path: &Path, key: &str) -> Option<String> {
     config_str(path, None, key)
 }
 
-
 /// 工作根的 `conf/wparse.toml` 是否还是改版前的模板（里面还带 `[admin_api]`）。
 ///
 /// 为什么需要这一条：容器启动时用的是 `cp --update=none`（只补缺失、不覆盖），
@@ -921,7 +915,6 @@ fn file_has_admin_auth_mode(path: &Path) -> bool {
         false
     })
 }
-
 
 /// 读 `[section].key`（`section = None` 时读文档根）。两边都试一次，兼容配置搬家。
 fn config_str(path: &Path, section: Option<&str>, key: &str) -> Option<String> {
@@ -1065,8 +1058,8 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::schema_api;
     use crate::Schema;
+    use crate::schema_api;
 
     /// 仓库里**真实**的契约（`sys/setting/schema.yml`）：测试直接吃它，schema 写错就红。
     fn schema() -> Schema {
@@ -1937,13 +1930,7 @@ jx0fk6s=\n\
         // 这个端口是本栈自己发布的（栈在跑）：不该报。
         let mut ours = std::collections::HashSet::new();
         ours.insert(port);
-        let findings = ports_available_with(
-            &tree.stack(),
-            &vars,
-            &schema(),
-            &compose,
-            Some(&ours),
-        );
+        let findings = ports_available_with(&tree.stack(), &vars, &schema(), &compose, Some(&ours));
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -1976,12 +1963,7 @@ jx0fk6s=\n\
     #[test]
     fn image_check_is_skipped_when_offline_is_requested() {
         let tree = Tree::new("images-skip");
-        let findings = image_reachable(
-            &tree.stack(),
-            &Vars::load(&tree.stack()),
-            &schema(),
-            true,
-        );
+        let findings = image_reachable(&tree.stack(), &Vars::load(&tree.stack()), &schema(), true);
         assert_eq!(findings[0].status, Status::Ok);
         assert!(findings[0].title.contains("--offline"), "{findings:#?}");
     }

@@ -3,6 +3,21 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.28.0-alpha] - 2026-12-21
+
+### 变更
+
+- `GATEWAY_TAG` `v0.93.0-alpha` → **`v0.94.0-alpha`**：主机指标列表摘要与详情读出
+  `cpu_usage_percent`，Windows 主机（无 load average）可由页面回落展示 CPU 使用率。
+- `WEB_TAG` `v0.74.0-alpha` → **`v0.75.0-alpha`**：主机指标页 CPU 卡片/趋势无负载均值时回落
+  CPU 使用率；升级任务创建支持按主机当前版本筛选目标；任务知识更新范围扩张改为显式确认；
+  已托管包列表只显示最新 10 个版本（在用版本保留）。
+- `KNOWLEDGE_PATH` `v0.23.0-alpha` → **`v0.25.0-alpha`**：新增 `windows-host-metrics` 采集单元
+  （接入 `windows-base` 基线，要求 `agentd >= 0.75.0`）；`0.25.0` 目录要求 `wist-gateway >= 0.94.0`。
+- 配套 Windows 主机 `wist-agentd` **`v0.75.0-alpha`**（逐核 CPU 采集 + 显示名/安装目录统一为
+  `Wist Agent` / `C:\Program Files\Wist\WistAgent`，服务名仍为 `wist-agentd`）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成，与 `sys/setting/vars.yml` 一致。
+
 ## [0.27.1-alpha] - 2026-12-21
 
 ### 变更

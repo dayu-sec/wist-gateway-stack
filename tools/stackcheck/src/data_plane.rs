@@ -377,7 +377,7 @@ fn report_work_root_error(state: &WorkState, path: &Path, err: &mut dyn Write) {
             let _ = writeln!(err, "      缺少：{}", missing.join(" "));
             let _ = writeln!(
                 err,
-                "      处置：让 wparse 容器完整启动一次把种子补齐（入口只补缺失），或确认后清理该工作根，再重跑"
+                "      处置：启动 wparse 仅恢复缺失的种子目录。已有目录内缺失的文件需重新发布或从备份恢复，再重跑检查"
             );
         }
         WorkState::NotDir => {

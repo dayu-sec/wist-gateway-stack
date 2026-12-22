@@ -184,45 +184,16 @@ services:
       - |
         set -e
         mkdir -p /data/data /data/.run
-        # 只补缺失，不覆盖现场。已有的 models 和 topology/sinks 不补文件。
-        # ⚠ **不要用 `cp -a`**：`-a` 隐含 `-p`，会对目标**目录**写回时间戳；而工作根的属主是
-        # 部署账号（`gops sys perms` 对齐），容器（999）不是属主 →
-        # `preserving times for '/data/conf/.': Operation not permitted` → cp 退 1 →
-        # `set -e` 放大成「容器退出 1、无限重启」。普通 `cp -R` 不保留时间/属主。
-        # 分开处理 source 和 sink，避免复制父目录时补回已删除的 sink。
-        for d in conf connectors topology/sources models topology/sinks; do
-          case "$$d" in
-            models|topology/sinks)
-              if [ -d "/data/$$d" ]; then continue; fi
-              ;;
-          esac
+        # 远程发布整体覆盖。已有目录（包括空目录）保持原样，只有缺失目录才恢复默认。
+        # 使用普通 cp -R，避免 cp -a 对部署账号持有的目录写回时间戳。
+        for d in conf connectors/source.d connectors/sink.d models topology/sources topology/sinks; do
+          if [ -d "/data/$$d" ]; then continue; fi
           mkdir -p "/data/$$d"
-          cp -R --update=none "/seed/$$d/." "/data/$$d/"
+          cp -R "/seed/$$d/." "/data/$$d/"
         done
         # 站点本地覆盖层（[admin_api]）：位于 conf/ 之外，project_remote 不会替换；缺失才补。
         if [ -f /seed/wparse.local.toml ]; then
           cp --update=none /seed/wparse.local.toml /data/wparse.local.toml
-        fi
-        # 清单仍按内容刷新已有文件，但不重建现场已删除的模型或拓扑 sink。
-        if [ -f /seed/seed-follow.txt ]; then
-          while IFS= read -r rel || [ -n "$$rel" ]; do
-            case "$$rel" in '' | '#'*) continue ;; esac
-            if [ ! -f "/seed/$$rel" ]; then
-              echo "warn: seed-follow 列了不存在的种子文件：$$rel" >&2
-              continue
-            fi
-            case "$$rel" in
-              models/*|topology/sinks/*)
-                if [ ! -f "/data/$$rel" ]; then continue; fi
-                ;;
-            esac
-            mkdir -p "/data/$$(/usr/bin/dirname "$$rel")"
-            if /usr/bin/cmp -s "/seed/$$rel" "/data/$$rel"; then
-              continue
-            fi
-            cp -f "/seed/$$rel" "/data/$$rel"
-            echo "info: seed-follow 已更新 $$rel"
-          done < /seed/seed-follow.txt
         fi
         # 信任锚**可选**（公网 CA 的中心不需要；中心还没接入时也没有）。
         # 为什么不能直接挂文件：docker 对**缺失的 bind 文件源**不报错，而是建一个同名**目录**顶上；
@@ -240,14 +211,14 @@ services:
         fi
         # 数据面自检（**失败则拒绝启动**）：两个 sink 分组绑同一个 oml matcher 时，引擎不报错、
         # 只静默丢 OML 富化（下游拿 WPL 原始字段；VM 对缺 metric 的行回 204，一条序列都不建）。
-        # 2026-11-12 现场因此断流 6 天。放在 exec **之前** = 判的是叠加后的**最终状态**
-        # （种子 + 工作根残留，工作根还可能被 project_remote 更新过）。
+        # 2026-11-12 现场因此断流 6 天。放在 exec **之前** = 检查初始化后的当前工作根
+        # （已有目录保留上次发布的内容）。
         # 特性探测：`check` 子命令由 wp-labs/warp-parse#375 引入；旧镜像没有它时只提示、不拦
         # （把 WPARSE_TAG 升上去后自动生效，不需要再改这里）。
         if /usr/local/bin/wparse check --help >/dev/null 2>&1; then
           if ! /usr/local/bin/wparse check --work-root /data; then
             echo "错误：数据面配置检查未通过（同一个 oml matcher 被两个 sink 分组绑定）——拒绝启动" >&2
-            echo "      按上面点名的文件删掉旧的那份；注意 /seed 是只读的，要删宿主上的 sys/data-plane 与工作根" >&2
+            echo "      请核对工作根中的冲突文件，修正远程发布内容或备份后清理工作根中的旧文件" >&2
             exit 1
           fi
         else

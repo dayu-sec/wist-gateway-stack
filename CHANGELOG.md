@@ -3,6 +3,25 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.29.0-alpha] - 2026-12-22
+
+### 变更
+
+- 数据面种子初始化改由镜像内的 `wpadm init --work-root /data --seed /seed` 负责（wp-labs/warp-parse#386）：
+  受管顶层目录 `conf` / `models` / `topology` / `connectors` 与 `wparse.local.toml` 仅在目标不存在时从只读种子初始化；
+  已有目录（包括空目录）保持原样，不补文件、不刷新内容；整个受管目录被删后，下次启动恢复栈默认。
+  内容更新仍由 `[project_remote]` 远程发布整体覆盖；纯种子站点升级不会从发布包获得已有目录的新增文件或内容更新。
+- 移除 `seed-follow` 机制（清单、入口刷新代码与旧门禁）；新增 `dev/tests/seed-init.test.sh` 钉住 compose 接线、调用顺序与 `WPARSE_TAG` 最低版本。
+- `WPARSE_TAG` `0.41.0-alpha` → **`0.43.0-alpha`**：上游 `v0.43.0-alpha` 包含本栈使用的幂等 seed bootstrap 能力；镜像已在 GHCR 与 TCR 确认存在。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+- `README` 挂载约定与排障表同步。
+
+### 注意
+
+- 升级后先在工作目录执行 `gops sys localize`（把新的 `WPARSE_TAG` 写进 `.env`），再 `gops run start` 重建数据面容器。
+- 种子粒度是顶层受管目录：`topology` / `connectors` 父目录存在时，其内部缺失的子目录（如 `topology/sinks`）不会单独补回；需要恢复时删除整个受管目录或由远端重新发布。
+- 其余组件镜像 tag 不变（`GATEWAY_TAG` / `WEB_TAG` / `VM_TAG` / `HARVEST_TAG`）。
+
 ## [0.28.2-alpha] - 2026-12-22
 
 ### 修复

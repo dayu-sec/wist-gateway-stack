@@ -184,17 +184,11 @@ services:
       - |
         set -e
         mkdir -p /data/data /data/.run
-        # 远程发布整体覆盖。已有目录（包括空目录）保持原样，只有缺失目录才恢复默认。
-        # 使用普通 cp -R，避免 cp -a 对部署账号持有的目录写回时间戳。
-        for d in conf connectors/source.d connectors/sink.d models topology/sources topology/sinks; do
-          if [ -d "/data/$$d" ]; then continue; fi
-          mkdir -p "/data/$$d"
-          cp -R "/seed/$$d/." "/data/$$d/"
-        done
-        # 站点本地覆盖层（[admin_api]）：位于 conf/ 之外，project_remote 不会替换；缺失才补。
-        if [ -f /seed/wparse.local.toml ]; then
-          cp --update=none /seed/wparse.local.toml /data/wparse.local.toml
-        fi
+        # 种子初始化/恢复由镜像里的 wpadm 负责（warp-parse#386，≥ 0.43.0-alpha）：
+        # 受管顶层目录（conf/models/topology/connectors）与缺失的 wparse.local.toml 仅在
+        # 目标不存在时从 /seed 初始化；已有目录（包括空目录）保持原样，不补文件。
+        # 内容更新由 [project_remote] 远程发布整体覆盖。
+        /usr/local/bin/wpadm init --work-root /data --seed /seed
         # 信任锚**可选**（公网 CA 的中心不需要；中心还没接入时也没有）。
         # 为什么不能直接挂文件：docker 对**缺失的 bind 文件源**不报错，而是建一个同名**目录**顶上；
         # SSL_CERT_FILE 指到目录/空文件时，引擎构造 HTTP 客户端直接失败

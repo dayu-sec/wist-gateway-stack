@@ -3,6 +3,15 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.28.2-alpha] - 2026-12-22
+
+### 修复
+
+- `HARVEST_TAG` `v0.12.0-alpha` → **`v0.12.1-alpha`**：修复采集器镜像发布标签
+  （单架构只按 digest 推送、统一多架构 tag），避免制品分发按 semver 误选
+  `-arm64` 单架构 tag；`v0.12.0-alpha` 在 TCR 上缺失导致 `0.28.1-alpha` 升级回滚。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（一条值）。
+
 ## [0.28.1-alpha] - 2026-12-22
 
 ### 变更

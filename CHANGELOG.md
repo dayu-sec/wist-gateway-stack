@@ -3,6 +3,20 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.28.1-alpha] - 2026-12-22
+
+### 变更
+
+- `HARVEST_TAG` `v0.11.0-alpha` → **`v0.12.0-alpha`**：第一梯队网络对象采集
+  （腾讯云 / 阿里云 ENI、VPC 对等连接、云联网、安全组、NAT 网关、网络 ACL 与统一公网地址），
+  类型级 `partial` 成功语义与运行报告失败类别；对齐两云真实 API 与分页响应。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成（一条值）。
+
+### 注意
+
+- 新采集值要等下一轮采集发出快照后才进入 atlas（计算区 `wist-atlas ≥ 0.18.0` 已支持第一梯队对象）。
+- 其余组件镜像 tag 不变（`GATEWAY_TAG` / `WEB_TAG` / `WPARSE_TAG` / `VM_TAG`）。
+
 ## [0.28.0-alpha] - 2026-12-21
 
 ### 变更

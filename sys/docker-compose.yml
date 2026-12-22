@@ -184,13 +184,18 @@ services:
       - |
         set -e
         mkdir -p /data/data /data/.run
-        # 只读种子 → 可写工作根：只补缺失，不覆盖现场（项目远端会更新工作根）。
+        # 只补缺失，不覆盖现场。已有的 models 和 topology/sinks 不补文件。
         # ⚠ **不要用 `cp -a`**：`-a` 隐含 `-p`，会对目标**目录**写回时间戳；而工作根的属主是
         # 部署账号（`gops sys perms` 对齐），容器（999）不是属主 →
         # `preserving times for '/data/conf/.': Operation not permitted` → cp 退 1 →
-        # `set -e` 放大成「容器退出 1、无限重启」。`--update=none` 行为等价于 `-n`，
-        # 但不保留时间/属主，也不打 coreutils 的 -n 弃用警告（需 coreutils ≥ 9.1，本镜像 9.4）。
-        for d in conf connectors models topology; do
+        # `set -e` 放大成「容器退出 1、无限重启」。普通 `cp -R` 不保留时间/属主。
+        # 分开处理 source 和 sink，避免复制父目录时补回已删除的 sink。
+        for d in conf connectors topology/sources models topology/sinks; do
+          case "$$d" in
+            models|topology/sinks)
+              if [ -d "/data/$$d" ]; then continue; fi
+              ;;
+          esac
           mkdir -p "/data/$$d"
           cp -R --update=none "/seed/$$d/." "/data/$$d/"
         done
@@ -198,12 +203,7 @@ services:
         if [ -f /seed/wparse.local.toml ]; then
           cp --update=none /seed/wparse.local.toml /data/wparse.local.toml
         fi
-        # 产品内容清单（seed-follow）：上面那圈只补缺失，所以**改了内容**的种子文件不会
-        # 落到已有站点（0.19.15 的 parse.wpl、0.19.34 的 adm.oml 都卡在这里，只能人工
-        # rm + 重启；漏一次就是「新 label 永远是空」的静默失效）。
-        # 只刷**声明过**的文件，不做整目录覆盖 —— 站点在工作根里放的自己的模型/配置不能被
-        # 升级抹掉；接 [project_remote] 的站点整目录镜像 wp-rules，这里刷完也会被镜像盖掉，
-        # 无副作用（models 仓库为空时正好作为兜底）。
+        # 清单仍按内容刷新已有文件，但不重建现场已删除的模型或拓扑 sink。
         if [ -f /seed/seed-follow.txt ]; then
           while IFS= read -r rel || [ -n "$$rel" ]; do
             case "$$rel" in '' | '#'*) continue ;; esac
@@ -211,6 +211,11 @@ services:
               echo "warn: seed-follow 列了不存在的种子文件：$$rel" >&2
               continue
             fi
+            case "$$rel" in
+              models/*|topology/sinks/*)
+                if [ ! -f "/data/$$rel" ]; then continue; fi
+                ;;
+            esac
             mkdir -p "/data/$$(/usr/bin/dirname "$$rel")"
             if /usr/bin/cmp -s "/seed/$$rel" "/data/$$rel"; then
               continue

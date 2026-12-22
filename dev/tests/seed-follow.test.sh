@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # 门禁：seed-follow 清单必须可用，且 compose 入口真的会按它刷新工作根。
 #
-# 背景：工作根是 `cp -R --update=none`（只补缺失），改了内容的种子文件永远落不到已有
+# 背景：已有模型目录跳过初始化，改了内容的种子文件不会自动落到已有
 # 站点，历史上靠人工 rm + 重启（0.19.15 的 parse.wpl、0.19.34 的 adm.oml）。漏一次，
 # 站点就静默跑旧模型（新 label 一直为空，没有任何报错）。
 #
-# 这条门禁钉两件事：
+# 这条门禁检查三件事：
 #   1. 清单本身：每条路径都是相对路径、存在于种子、无空白/重复；
-#   2. 入口行为：把 compose 里那段 seed-follow 代码**原样抽出来**在沙箱里跑 ——
+#   2. 目录初始化：仅已有的 models 和 topology/sinks 不补缺；
+#   3. 入口行为：把 compose 里那段 seed-follow 代码**原样抽出来**在沙箱里跑 ——
 #      内容不同的副本被覆盖、相同的跳过、未列文件不动、缺文件的条目只 warn 不中断。
 #
 #   dev/tests/seed-follow.test.sh
@@ -75,6 +76,47 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT INT TERM
 
 mkdir -p "${TMP}/seed" "${TMP}/data"
+# macOS 的 cp 不支持 GNU --update=none，测试中用等价的 -n。
+grep -Fq 'cp -R --update=none "/seed/$$d/." "/data/$$d/"' "${COMPOSE}" || bad "缺少防覆盖参数"
+awk '
+  /^        for d in conf .*; do$/ { f = 1 }
+  f { print }
+  f && /^        done$/ { exit }
+' "${COMPOSE}" | sed -e 's/^        //' -e 's/\$\$/$/g' -e 's/--update=none/-n/g' \
+  -e 's#/seed/#./seed/#g' -e 's#/data/#./data/#g' >"${TMP}/init.sh"
+dirs=(conf connectors/source.d topology/sources models connectors/sink.d topology/sinks)
+for d in "${dirs[@]}"; do
+  mkdir -p "${TMP}/seed/${d}"
+  echo DEFAULT >"${TMP}/seed/${d}/default"
+done
+mkdir -p "${TMP}/data/conf"
+(cd "${TMP}" && sh -e init.sh)
+for d in "${dirs[@]}"; do
+  grep -qx DEFAULT "${TMP}/data/${d}/default" || bad "${d} 未初始化"
+  mv "${TMP}/data/${d}/default" "${TMP}/data/${d}/.local"
+  echo SITE >"${TMP}/data/${d}/.local"
+  # macOS cp -n 跳过同名文件会返回非零，只在不应执行复制的目录制造冲突。
+  case "${d}" in
+    models|topology/sinks) echo NEW >"${TMP}/seed/${d}/.local" ;;
+  esac
+done
+(cd "${TMP}" && sh -e init.sh)
+for d in "${dirs[@]}"; do
+  case "${d}" in
+    models|topology/sinks)
+      [[ ! -e "${TMP}/data/${d}/default" ]] || bad "${d} 重启后补回了已删除配置" ;;
+    *)
+      grep -qx DEFAULT "${TMP}/data/${d}/default" || bad "${d} 未补回缺失配置" ;;
+  esac
+  grep -qx SITE "${TMP}/data/${d}/.local" || bad "${d} 本地配置被覆盖"
+done
+mkdir -p "${TMP}/empty/data/models" "${TMP}/empty/data/topology/sinks"
+ln -s ../seed "${TMP}/empty/seed"
+(cd "${TMP}/empty" && sh -e ../init.sh)
+for d in models topology/sinks; do
+  [[ -z "$(ls -A "${TMP}/empty/data/${d}")" ]] || bad "${d} 空目录被重新填充"
+done
+[[ ${fail} -eq 0 ]] && ok "仅已有的 models 和 topology/sinks 不补缺，其他目录照常补缺"
 cp "${MANIFEST}" "${TMP}/seed/seed-follow.txt"
 printf 'MISSING-ON-PURPOSE\n' >>"${TMP}/seed/seed-follow.txt"
 
@@ -135,6 +177,10 @@ if [[ ${#entries[@]} -gt 1 ]]; then
     && bad "内容相同的副本不该被重写：${entries[1]}" \
     || ok "内容相同的副本被跳过：${entries[1]}"
 fi
+
+mv "${TMP}/data/${first}" "${TMP}/deleted-model"
+run_snippet >"${TMP}/retry.log" 2>&1
+[[ ! -e "${TMP}/data/${first}" ]] && ok "清单未补回已删除模型" || bad "清单补回了已删除模型"
 
 if [[ ${fail} -ne 0 ]]; then
   echo "seed-follow 门禁失败" >&2

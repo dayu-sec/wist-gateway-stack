@@ -45,9 +45,9 @@
 >
 > **挂载约定**（镜像里 `/data` 属非 root 用户 `wparse`(uid 999)）：`sys/data-plane/` 是**只读种子**，
 > 启动时把 `conf/connectors/models/topology` 与项目根的 `wparse.local.toml` 复制到可写运行根 `${WPARSE_RUN_WORK} → /data`
-> （`cp --update=none`，只补缺失，`[project_remote]` 会更新前四个目录，但**不会碰** `wparse.local.toml`）；输出 `${WPARSE_RUN_DATA} → /data/data`；
-> **改了内容的种子文件**（机制性模型修复）不会因为 `--update=none` 落到已有站点，所以入口额外按
-> `sys/data-plane/seed-follow.txt` **声明清单**刷新那几条（只刷列出来的产品文件，站点自己的模型/配置不动）；
+> （默认只补缺失，不覆盖已有文件。`[project_remote]` 仍可更新前四个目录，但**不会碰** `wparse.local.toml`）。输出 `${WPARSE_RUN_DATA} → /data/data`。
+> 仅 `models` 和 `topology/sinks` 在目录不存在时初始化，已有目录即使为空也不补文件。`connectors/sink.d` 仍正常补缺。
+> `sys/data-plane/seed-follow.txt` 仍按内容刷新已有的清单文件，但不会补回这两个目录中已删除的文件。
 > 运行态 `${WPARSE_RUN_STATE}` 只作为**一次性种子**复制进命名卷 `wist-gateway-stack-wparse-run`
 > （`/data/.run`）—— 因为 admin token 必须是 0600，而 `gops sys perms` 会把 bind 文件改成 0660。
 > **Linux 部署要保证 `data-plane-run/work` 与 `data-plane-run/data` 对 uid 999 可写**

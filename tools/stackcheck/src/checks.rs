@@ -820,7 +820,7 @@ fn root_str_of(path: &Path, key: &str) -> Option<String> {
 
 /// 工作根的 `conf/wparse.toml` 是否还是改版前的模板（里面还带 `[admin_api]`）。
 ///
-/// 为什么需要这一条：容器启动时用的是 `cp --update=none`（只补缺失、不覆盖），
+/// 为什么需要这一条：容器启动时会跳过已有的 conf 目录，
 /// 所以改版前起的站点会一直留着旧模板；而 wparse 0.34 起不再接受
 /// `[admin_api.auth].mode`，引擎启动即 `exit 300`。现场表现是容器无限重启、
 /// 日志只有一句 `load /data/conf/wparse.toml failed`，看上去像配置写坏了，
@@ -834,7 +834,7 @@ pub fn wparse_conf_legacy_admin_api(stack: &Stack) -> Vec<Finding> {
     // 两处都要看：
     // - `conf/wparse.toml`：旧种子留下的整段 `[admin_api]`；
     // - `wparse.local.toml`：站点可改的本地覆盖层，可能还带 `[admin_api.auth].mode`。
-    // 入口用 `cp --update=none` 补种子，所以**已存在的旧文件永远不会被覆盖**。
+    // 入口跳过已有的 conf 目录和已有的本地覆盖文件。
     let conf = resolve(stack, "data-plane-run/work/conf/wparse.toml");
     let local = resolve(stack, "data-plane-run/work/wparse.local.toml");
     let conf_legacy = file_has_admin_api_section(&conf);

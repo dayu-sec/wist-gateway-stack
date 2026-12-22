@@ -44,10 +44,10 @@
 > **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.41.0-alpha`，与开发态 `dev/bin/wparse` 同 commit），升级时**连同 `sys/data-plane/` 一起升**。
 >
 > **挂载约定**（镜像里 `/data` 属非 root 用户 `wparse`(uid 999)）：`sys/data-plane/` 是**只读种子**，
-> 启动时把 `conf/connectors/models/topology` 与项目根的 `wparse.local.toml` 复制到可写运行根 `${WPARSE_RUN_WORK} → /data`
-> （`cp --update=none`，只补缺失，`[project_remote]` 会更新前四个目录，但**不会碰** `wparse.local.toml`）；输出 `${WPARSE_RUN_DATA} → /data/data`；
-> **改了内容的种子文件**（机制性模型修复）不会因为 `--update=none` 落到已有站点，所以入口额外按
-> `sys/data-plane/seed-follow.txt` **声明清单**刷新那几条（只刷列出来的产品文件，站点自己的模型/配置不动）；
+> 启动时逐个检查可写工作根 `${WPARSE_RUN_WORK} → /data` 下的 `conf`、`connectors/source.d`、`connectors/sink.d`、`models`、`topology/sources`、`topology/sinks`。
+> 仅当目标目录不存在时才从种子初始化。已有目录即使为空也不补文件、不刷新内容。整目录被删除后，下次启动会恢复该目录的栈默认内容。
+> 内容更新由 `[project_remote]` 远程发布整体覆盖。纯种子站点升级时，已有目录不会自动获得发布包中的新增文件或内容更新。
+> 根目录的 `wparse.local.toml` 仅在文件缺失时从种子复制，远程发布不会替换它。输出 `${WPARSE_RUN_DATA} → /data/data`。
 > 运行态 `${WPARSE_RUN_STATE}` 只作为**一次性种子**复制进命名卷 `wist-gateway-stack-wparse-run`
 > （`/data/.run`）—— 因为 admin token 必须是 0600，而 `gops sys perms` 会把 bind 文件改成 0660。
 > **Linux 部署要保证 `data-plane-run/work` 与 `data-plane-run/data` 对 uid 999 可写**
@@ -277,7 +277,7 @@ compose 还挂这些路径：
 | gateway 不重启但日志写入 500 | `log_ingest_append_failed … Permission denied`；启动时 `打开日志文件 … 失败` | `configs/gateway/logs/*.log`、`state/logs/*.ndjson*` 是 `root:999 644`（备份恢复 / 曾被 root 跑过），uid 999 只能读 |
 | 安装包无法更新 / 历史清理失败 | 上传同名 `state/install-package/current/<triple>` 报错 | 恢复来的 `state/install-package/**` 属 `root:999 644`，容器能建新文件但不能覆盖旧文件 |
 | 权限对齐整片报 `Operation not permitted` | `d data-plane-run/work/.run 2755 0:999 → 2770 1000:999 [failed]` | `work/` 下的**嵌套挂载点**（`data` / `.run` / `identity/*`）是 Docker 守护进程以 **root** 建的；新版本由 `init-wparse-admin.sh` 预建，老现场只需对**这些路径**执行 `sudo chown` |
-| wparse 无限重启（exit 1） | `cp: preserving times for '/data/conf/.': Operation not permitted` | 种子副本（`conf/connectors/models/topology`）被改成了部署账号属主，而 **0.2.12 之前**的入口用 `cp -a` 补种子（隐含 `-p`，要对目录 utime）→ `EPERM` → `set -e` → 重启循环。修：`sudo chown -R 999:999` 这几棵树；或升到 0.2.12（入口已改成 `cp -R --update=none`，不再依赖属主） |
+| wparse 无限重启（exit 1） | `cp: preserving times for '/data/conf/.': Operation not permitted` | 种子副本（`conf`、`connectors/source.d`、`connectors/sink.d`、`models`、`topology/sources`、`topology/sinks`）被改成了部署账号属主，而 **0.2.12 之前**的入口用 `cp -a` 补种子（隐含 `-p`，要对目录 utime）→ `EPERM` → `set -e` → 重启循环。修：`sudo chown -R 999:999` 这几棵树；或升到 0.2.12（入口已改成 `cp -R --update=none`，不再依赖属主） |
 
 （web 跟着起不来、报 `host not found in upstream "gateway"` 只是被网关拖累。web 的 nginx 已改成
 `resolver` + 变量式 `proxy_pass` **运行时**解析 upstream：网关短暂不在时 `/api` 回 502，web 本身不再重启。）

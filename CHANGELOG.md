@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.30.2-alpha] - 2026-12-23
+
+### 修复
+
+- `sys/setting/schema.yml` 的 `faces[].bind` 改为引用变量 `VM_BIND_IP`（默认 `127.0.0.1`），
+  修复 `gops prj upgrade` 在 `regenerate` 阶段因 `values.schema_refs` 把字面量 `127.0.0.1`
+  当成变量名而失败（`check-stack.sh --gate` exit 2）。compose 的 VictoriaMetrics 宿主端口绑定同步使用 `${VM_BIND_IP}`。
+
 ## [0.30.1-alpha] - 2026-12-23
 
 ### 修复

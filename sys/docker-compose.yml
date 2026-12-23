@@ -62,7 +62,7 @@ services:
     ports:
       # 仅本栈使用（wparse 走服务名 victoria-metrics:8428），不对外暴露：绑回环，
       # 避免无认证的 VM 端口被宿主所在网络上的任意主机读/写/删指标。
-      - "127.0.0.1:${VM_PORT}:8428"
+      - "${VM_BIND_IP}:${VM_PORT}:8428"
     volumes:
       - metrics_data:/storage
       - ${TZ_RUNTIME_DIR}:/etc/tz-runtime:ro

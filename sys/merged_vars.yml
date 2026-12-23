@@ -17,6 +17,8 @@ system:
   value: 443
 - name: WEB_PORT
   value: 8443
+- name: VM_BIND_IP
+  value: 127.0.0.1
 - name: VM_PORT
   value: 18429
 - name: VICTORIA_METRICS_URL

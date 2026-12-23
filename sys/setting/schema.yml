@@ -58,7 +58,7 @@ prereq: { commands: [bash, openssl, python3], any_of: [[sha256sum, shasum]] }
 faces:
   - { label: 网关面, port: GATEWAY_PORT }
   - { label: Web, port: WEB_PORT }
-  - { label: VictoriaMetrics, port: VM_PORT, bind: 127.0.0.1 }
+  - { label: VictoriaMetrics, port: VM_PORT, bind: VM_BIND_IP }
   - { label: wparse, port: WPARSE_PORT }
   - { label: wparse-tls, port: WPARSE_TLS_PORT }
   - { label: wparse-admin, port: WPARSE_ADMIN_PORT }

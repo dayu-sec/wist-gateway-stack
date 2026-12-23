@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.30.1-alpha] - 2026-12-23
+
+### 修复
+
+- `sys-prj.yml: backup` 改为显式收窄现场态清单，排除 `configs/gwlinkd/state`（宿主守护进程瞬态任务 / 升级运行态）与容器 `logs`，
+  避免升级前备份因 gwlinkd 并发清理文件报 `No such file or directory` 失败（建议配合 `gops >= 2.12.1-alpha`）。
+
 ## [0.30.0-alpha] - 2026-12-23
 
 ### 新增

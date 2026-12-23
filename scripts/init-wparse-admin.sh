@@ -33,7 +33,7 @@ warn() { echo "  ⚠ $*" >&2; }
 mkdir -p "${RUN_DIR}/work" "${RUN_DIR}/.run" "${RUN_DIR}/data"
 
 # 预建 `work/` 里的**嵌套挂载点**：`/data/data`（bind）、`/data/.run`（命名卷）、
-# `/data/identity/{admin-tls.*.pem,trust}`（文件与目录挂载）。
+# `/data/identity/{wparse-admin-tls.*.pem,data-plane-tls.*.pem,agent-ca.crt.pem,trust}`（文件与目录挂载）。
 #
 # 为什么必须在这里建：父挂载 `${WPARSE_RUN_WORK}:/data` 生效后，子挂载点只能落在
 # **宿主**这份工作目录里；缺失时由 Docker 守护进程以 **root** 创建（空目录/空文件）。
@@ -48,8 +48,11 @@ NESTED_MOUNTS=(
 )
 mkdir -p "${NESTED_MOUNTS[@]}"
 NESTED_FILES=(
-  "${RUN_DIR}/work/identity/admin-tls.crt.pem"
-  "${RUN_DIR}/work/identity/admin-tls.key.pem"
+  "${RUN_DIR}/work/identity/wparse-admin-tls.crt.pem"
+  "${RUN_DIR}/work/identity/wparse-admin-tls.key.pem"
+  "${RUN_DIR}/work/identity/data-plane-tls.crt.pem"
+  "${RUN_DIR}/work/identity/data-plane-tls.key.pem"
+  "${RUN_DIR}/work/identity/agent-ca.crt.pem"
 )
 for path in "${NESTED_FILES[@]}"; do
   # 旧现场可能因「源缺失」被 Docker 把挂载点建成同名**目录**（与 0.2.9 信任锚同一个坑）：
@@ -105,7 +108,7 @@ import os, re, sys, pathlib
 
 path = pathlib.Path(sys.argv[1])
 mode = path.stat().st_mode & 0o7777
-out, section, removed = [], None, 0
+out, section, removed, rewritten = [], None, 0, 0
 for line in path.read_text(encoding="utf-8").splitlines():
     stripped = line.strip()
     if stripped.startswith("["):
@@ -113,13 +116,19 @@ for line in path.read_text(encoding="utf-8").splitlines():
     elif section == "[admin_api.auth]" and re.match(r"^[ \t]*mode[ \t]*=", line):
         removed += 1
         continue
+    if section == "[admin_api.tls]" and "/data/identity/admin-tls." in line:
+        line = line.replace("/data/identity/admin-tls.", "/data/identity/wparse-admin-tls.")
+        rewritten += 1
     out.append(line)
-if removed:
+if removed or rewritten:
     target = path.with_name(path.name + ".tmp")
     target.write_text("\n".join(out) + "\n", encoding="utf-8")
     os.chmod(target, mode)
     target.replace(path)
-    print(f"  已从 {path} 摘掉 {removed} 行 [admin_api.auth].mode（wparse 0.34 起不再接受）")
+    if removed:
+        print(f"  已从 {path} 摘掉 {removed} 行 [admin_api.auth].mode（wparse 0.34 起不再接受）")
+    if rewritten:
+        print(f"  已把 {path} 的管理面 TLS 证书路径改为 wparse-admin-tls（{rewritten} 行）")
 PY
   fi
 

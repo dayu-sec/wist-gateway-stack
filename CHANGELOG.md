@@ -3,6 +3,35 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 新增
+
+- 数据面新增安全入口 `tcp_tls`（容器内 `9443`，宿主 `${WPARSE_TLS_PORT}` 默认 `9443`）：TLS + mTLS，
+  服务端用独立叶证书 `identity/data-plane/data-plane-tls.{crt,key}.pem`（`gateway-ca` 签发，
+  `EKU=serverAuth`，**SAN 只含 `wparse`**、不含站点域名；私钥只挂进 wparse），
+  客户端证书由 `agent-ca` 校验；`tcp_src` 连接器 `allow_override` 支持 `tls`。
+- 旧明文入口 `tcp_1`（容器内 `9000`，`${WPARSE_PORT}`）保留作为过渡期兼容入口；
+  agentd 已优先走 `9443` 失败时回退 `9000`，机队切换后下线。
+- wparse 管理面（容器内 `19090`）改用独立叶证书 `identity/wparse-admin/wparse-admin-tls.{crt,key}.pem`
+  （SAN `127.0.0.1`/`localhost`，只挂进 wparse）；wparse 不再挂载网关控制面 `admin-tls` 私钥，
+  避免 wparse 被攻破即拿到控制面服务端私钥；`scripts/init-wparse-admin.sh` 自动迁移旧工作根里的
+  `wparse.local.toml` 证书路径。
+- `harvest` 数据面上送切到 `wparse:9443`（mTLS：CA=`gateway-ca`，客户端证书由 bootstrap 换取）。
+- VictoriaMetrics 宿主端口改为只绑 `127.0.0.1:${VM_PORT}:8428`（本栈内部走服务名），避免无认证指标端口对外暴露。
+- 配置/部署：`WPARSE_TLS_PORT=9443` 写入 `sys/setting/vars.yml` 与 `schema.yml`；compose 挂载新证书；
+  `scripts/init-gateway.sh`/`dev/setup-domain.sh` 签发并幂等重签数据面与管理面叶证书；
+  `backup-gateway.sh`、`README.md`、`sys-prj.yml` 同步。
+
+### 注意
+
+- 升级后执行 `gops sys localize` 生成/重签数据面与 wparse 管理面证书并迁移工作根配置，
+  再重启 **wparse / gateway / harvest**（证书不热加载）；
+- 上线前把 `tcp_tls.toml` 与 `07-tcp_src.toml` 的 `allow_override`（含 `tls`）同步到远端 `wp-infra` 仓，
+  否则 `[project_remote.infra]` 整体覆盖会移除或弱化 `9443` 的 TLS 配置；
+- 过渡期 `9000` 明文入口与 `syslog 1514` 仅应对受信网段开放，公网只放 `443`/`8443`/`9443`；
+  机队升级完成后关闭 `9000`。
+
 ## [0.29.0-alpha] - 2026-12-22
 
 ### 变更

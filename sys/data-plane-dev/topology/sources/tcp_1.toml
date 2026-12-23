@@ -1,14 +1,16 @@
-# 统一数据入口（容器内 9000，宿主 `${WPARSE_PORT}`）。
+# 统一数据入口（容器内 9000，宿主 `${WPARSE_PORT}`）—— **明文过渡入口**。
 #
-# 两个生产者共用这一条 source，靠 WPL 标记区分、按 OML 名路由：
-#   · gwlinkd 转发的 agent 上送（信封 + 各种 `XXX:` 头）
-#   · wist-harvest 的云账号快照 —— **就是快照**，用同一个 `DSNAP:` 信封，
-#     靠记录里的 `schema`（`atlas.in.inventory.v1`）在 atlas 侧分流。
-# 两者 `framing = "len"` / `data_format = "ndjson"` 完全一致，不需要第二条 source。
+# 保留给尚未升级的旧 agentd / 旧客户端使用；新链路走 `tcp_tls`（容器内 9443，
+# TLS + mTLS）。两条 source 帧格式与路由完全一致，只是传输层不同。
+# 待机队全部切换后可下线本条 source。
+#
+# 过渡期仍按原规则消费（靠 WPL 标记区分、按 OML 名路由）：
+#   · 旧 agentd 上送（信封 + 各种 `XXX:` 头）
+#   · 旧客户端 / 旧 harvest 快照（`DSNAP:` 信封）
+# 新 harvest 与新版 agentd 已走 `tcp_tls`；两条 source 的帧格式与路由完全一致。
 #
 # `instances = 2`：读循环是**按连接串行**的（一个实例一次只在一帧上 `read`），
-# 两个生产者就开两个读实例 —— 否则 harvest 发大快照（帧上限 32MB）时会占住唯一的
-# 实例，gwlinkd 那边的帧要等这一帧读完。
+# 过渡期可能仍有多个生产者共用明文入口，保留两个读实例避免大帧占住唯一实例。
 key = "tcp_1"
 enable = true
 connect = "tcp_src"

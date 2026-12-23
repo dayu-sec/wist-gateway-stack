@@ -56,13 +56,17 @@ default_qps = 5.0
 default_burst = 5.0
 
 [sink]
-# 同栈 wparse 的**统一数据入口**（`tcp_1`，容器内 9000，`framing = "len"` / ndjson）。
-# 与 agentd 上送同一个口、**同一个 `DSNAP:` 信封**：记录里的 `schema`
+# 同栈 wparse 的**数据面安全入口**（`tcp_tls`，容器内 9443，`framing = "len"` / ndjson）。
+# 与 agentd 上送**同一个 `DSNAP:` 信封**：记录里的 `schema`
 # （`atlas.in.inventory.v1`）决定下游走哪条路，数据面不需要为采集器加规则。
 # **不要**改成对公网可达的地址（入口本身已发布到宿主，别再扩大范围）。
-endpoint = "wparse:9000"
-# 同栈内网明文（9000 无 TLS）。
-allow_plaintext = true
+endpoint = "wparse:9443"
+# TLS + mTLS：与 wparse 的 tcp_tls 同步。服务端证书由 gateway-ca 签发（SAN 含 wparse），
+# 客户端证书是 bootstrap 用接入券换来的 agent CA 证书（落在 state/identity/，0600）。
+allow_plaintext = false
+ca_file = "/etc/wist-harvest-ca/gateway-ca.crt.pem"
+cert_file = "/var/lib/wist-harvest/state/identity/client.crt"
+key_file = "/var/lib/wist-harvest/state/identity/client.key"
 connect_timeout_ms = 5000
 # **不等 ACK**：warp-parse 的 tcp_src 只消费长度前缀帧、不回应答。
 # 若设成 true，每次发布都会等到超时 → 运行永远 Aborted、spool 永不清理（帧其实已送达）。

@@ -78,6 +78,8 @@ collect_files() {
     identity/gateway/public/gateway-ca.crt.pem  identity/gateway/private/gateway-ca.key.pem \
     identity/gateway/public/agent-ca.crt.pem    identity/gateway/private/agent-ca.key.pem \
     identity/gateway/public/admin-tls.crt.pem   identity/gateway/private/admin-tls.key.pem \
+    identity/data-plane/public/data-plane-tls.crt.pem identity/data-plane/private/data-plane-tls.key.pem \
+    identity/wparse-admin/public/wparse-admin-tls.crt.pem identity/wparse-admin/private/wparse-admin-tls.key.pem \
     identity/gwlinkd/gwlinkd-pub.toml          identity/gwlinkd/control-center.pem \
     identity/gwlinkd/credential.json             identity/gwlinkd/.env \
     configs/gateway/wist-gateway.toml; do

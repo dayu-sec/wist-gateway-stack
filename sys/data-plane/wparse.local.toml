@@ -18,8 +18,8 @@ max_body_bytes = 4096
 
 [admin_api.tls]
 enabled = true
-cert_file = "/data/identity/admin-tls.crt.pem"
-key_file = "/data/identity/admin-tls.key.pem"
+cert_file = "/data/identity/wparse-admin-tls.crt.pem"
+key_file = "/data/identity/wparse-admin-tls.key.pem"
 
 [admin_api.auth]
 # 0.34.0 起不再接受 mode（Bearer Token 是唯一鉴权方式）。

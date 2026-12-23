@@ -8,13 +8,14 @@
 #   2. 启用后数据源必须带 `vendor`（缺了 harvest 直接解析失败，不会猜厂商）；
 #   3. 地域字面量：`auto` 原样、逗号列表转 TOML 数组；
 #   4. 非法 HARVEST_ENABLED / 非法地域直接失败，不写出半成品；
-#   5. `harvest.toml` 的 sink 指向同栈统一入口 `wparse:9000`（与 agentd 同一口，靠 WPL 标记区分）；
+#   5. `harvest.toml` 的 sink 指向同栈安全入口 `wparse:9443`（`tcp_tls`，TLS + mTLS）；
+#      `tcp_1:9000` 明文入口保留用于旧 agentd 过渡；
 #   6. compose：**常驻**（没有 profiles）、没有宿主端口、`--source` 指向固定的 `source.toml`；
 #   7. 站点默认值（`sys/setting/vars.yml`）把开关交给网关：本地 `enabled=true` 只是允许调度，
 #      真正的开/关是网关下发的 standing；端点不写服务名（证书 SAN 是 WEB_DOMAIN）；
 #      且 compose 必须给 gateway 加上这个域名的网络别名（否则验名一定失败）；
-#   8. 入口契约：`tcp_1` 的端口 / framing / ndjson / 读实例数与 harvest 的 sink 对得上
-#      （换掉 tcp_1 就会静默断流）；
+#   8. 入口契约：`tcp_tls:9443` 的端口 / framing / ndjson / 读实例数 / TLS 与 harvest 的 sink 对得上
+#      （换掉 tcp_tls 就会静默断流）；`tcp_1:9000` 保持明文过渡；
 #   9. 厂商与凭据键名绑定：`ALIYUN` 渲染出 `access_key_id`/`access_key_secret` ← `ali_secretid`/`ali_secretkey`；
 #      换厂商不换 `source_code`（下游身份）必须当场拒绝。
 set -uo pipefail
@@ -186,15 +187,31 @@ else
   else
     no "gateway.ca_file 不在 /etc/wist-harvest-ca（挂载嵌套会在只读挂载里建挂载点→失败）"
   fi
-  if grep -qE '^endpoint = "wparse:9000"$' "${SERVICE_TOML}"; then
-    ok "harvest.toml 的 sink 指向 wparse:9000"
+  if grep -qE '^endpoint = "wparse:9443"$' "${SERVICE_TOML}"; then
+    ok "harvest.toml 的 sink 指向 wparse:9443"
   else
-    no "harvest.toml 的 sink 不是 wparse:9000"
+    no "harvest.toml 的 sink 不是 wparse:9443"
+  fi
+  if grep -qE '^allow_plaintext = false$' "${SERVICE_TOML}"; then
+    ok "sink 关闭明文（allow_plaintext = false）"
+  else
+    no "sink 仍允许明文（wparse 的 tcp_tls 已启 mTLS，明文会被握手拒绝）"
+  fi
+  if [ "$(grep -cE '^ca_file = "/etc/wist-harvest-ca/gateway-ca\.crt\.pem"$' "${SERVICE_TOML}")" -ge 2 ]; then
+    ok "sink.ca_file 与 gateway.ca_file 都指向网关 CA"
+  else
+    no "sink.ca_file 没有指向网关 CA（gateway 与 sink 各需一份）"
+  fi
+  if grep -qE '^cert_file = "/var/lib/wist-harvest/state/identity/client\.crt"$' "${SERVICE_TOML}" \
+    && grep -qE '^key_file = "/var/lib/wist-harvest/state/identity/client\.key"$' "${SERVICE_TOML}"; then
+    ok "sink 客户端证书复用 bootstrap 落在 state/identity/ 的身份"
+  else
+    no "sink 客户端证书路径不对（应与 gateway.identity_dir 一致）"
   fi
   if [ -f "${S}/sys/data-plane/topology/sources/harvest_1.toml" ]; then
-    no "还留着独立的 harvest_1 source（数据入口应统一到 tcp_1:9000）"
+    no "还留着独立的 harvest_1 source（数据入口应统一到 tcp_tls:9443）"
   else
-    ok "没有额外的采集专用 source（统一走 tcp_1:9000）"
+    ok "没有额外的采集专用 source（统一走 tcp_tls:9443）"
   fi
   leftovers="$(grep -oE '\{\{[^}]+\}\}' "${SERVICE_TOML}" "${SOURCE_TOML}" 2>/dev/null || true)"
   if [ -z "${leftovers}" ]; then
@@ -370,13 +387,14 @@ else
   ok "vars.yml 里没有 tenant 残留"
 fi
 
-echo "⑦ 统一入口契约：tcp_1 与 harvest 的 sink 必须同口同帧"
+echo "⑦ 入口契约：tcp_tls:9443 与 harvest 的 sink 同口同帧；tcp_1:9000 保留明文过渡"
 TCP1="${S}/sys/data-plane/topology/sources/tcp_1.toml"
+TCP_TLS="${S}/sys/data-plane/topology/sources/tcp_tls.toml"
 for line in '^port = 9000$' '^framing = "len"$' '^data_format = "ndjson"$'; do
   if grep -qE "${line}" "${TCP1}" 2>/dev/null; then
     ok "tcp_1 有 ${line}"
   else
-    no "tcp_1 缺 ${line}（采集与 agentd 共用这个入口）"
+    no "tcp_1 缺 ${line}（明文过渡入口要与旧 agentd 一致）"
   fi
 done
 # 两个生产者共用一条 source：读实例必须 >=2，否则会被对方的半帧占住。
@@ -385,12 +403,81 @@ if grep -qE '^instances = [2-9]$' "${TCP1}" 2>/dev/null; then
 else
   no "tcp_1 只开了一个读实例（harvest 大帧会阻塞 agent 上送）"
 fi
+if grep -qE '^tls\s*=' "${TCP1}" 2>/dev/null; then
+  no "tcp_1 不应带 tls（它要作为明文过渡入口保留）"
+else
+  ok "tcp_1 保持明文（过渡入口未误加 TLS）"
+fi
+if grep -qE '^key = "tcp_tls"$' "${TCP_TLS}" 2>/dev/null; then
+  ok "存在 tcp_tls source"
+else
+  no "缺少 tcp_tls source（安全入口未定义）"
+fi
+for line in '^port = 9443$' '^framing = "len"$' '^data_format = "ndjson"$'; do
+  if grep -qE "${line}" "${TCP_TLS}" 2>/dev/null; then
+    ok "tcp_tls 有 ${line}"
+  else
+    no "tcp_tls 缺 ${line}（采集与 agentd 安全入口共用）"
+  fi
+done
+if grep -qE '^instances = [2-9]$' "${TCP_TLS}" 2>/dev/null; then
+  ok "tcp_tls 的读实例 >=2（采集不会阻塞 agent 上送）"
+else
+  no "tcp_tls 只开了一个读实例（harvest 大帧会阻塞 agent 上送）"
+fi
+# 数据面安全入口必须启 TLS + mTLS：用独立 data-plane-tls 叶证书，客户端 CA = agent CA。
+if grep -qE '^tls = \{ enabled = true,.*cert = "/data/identity/data-plane-tls\.crt\.pem".*key = "/data/identity/data-plane-tls\.key\.pem".*ca = "/data/identity/agent-ca\.crt\.pem"' "${TCP_TLS}" 2>/dev/null; then
+  ok "tcp_tls 启用 TLS + mTLS（服务端 data-plane-tls / 客户端 CA agent-ca）"
+else
+  no "tcp_tls 缺 tls 配置（安全入口仍是明文）"
+fi
+if grep -qE '^allow_override = \[.*"tls"' "${S}/sys/data-plane/connectors/source.d/07-tcp_src.toml" 2>/dev/null; then
+  ok "tcp_src 连接器允许覆写 tls"
+else
+  no "tcp_src 的 allow_override 缺 tls（source 里的 tls 参数会被拒）"
+fi
+if grep -qE 'agent-ca\.crt\.pem:/data/identity/agent-ca\.crt\.pem:ro' "${COMPOSE}"; then
+  ok "compose 给 wparse 挂入 agent CA（校验客户端证书）"
+else
+  no "compose 没把 agent-ca.crt.pem 挂到 /data/identity/（mTLS 无法启动）"
+fi
+for pair in \
+  'identity/data-plane/public/data-plane-tls\.crt\.pem:/data/identity/data-plane-tls\.crt\.pem:ro' \
+  'identity/data-plane/private/data-plane-tls\.key\.pem:/data/identity/data-plane-tls\.key\.pem:ro'; do
+  if grep -qE "${pair}" "${COMPOSE}"; then
+    ok "compose 给 wparse 挂入独立数据面证书：${pair%%:*}"
+  else
+    no "compose 缺数据面独立证书挂载：${pair%%:*}"
+  fi
+done
+if grep -qE 'identity/wparse-admin/public/wparse-admin-tls\.crt\.pem:/data/identity/wparse-admin-tls\.crt\.pem:ro' "${COMPOSE}" \
+  && grep -qE 'identity/wparse-admin/private/wparse-admin-tls\.key\.pem:/data/identity/wparse-admin-tls\.key\.pem:ro' "${COMPOSE}"; then
+  ok "compose 给 wparse 挂入独立管理面证书（wparse-admin-tls）"
+else
+  no "compose 缺 wparse 管理面独立证书挂载（wparse-admin-tls）"
+fi
+if grep -qE '/data/identity/admin-tls\.(crt|key)\.pem' "${COMPOSE}"; then
+  no "compose 仍把网关控制面 admin-tls 挂进 wparse（wparse 被攻破会泄露控制面私钥）"
+else
+  ok "compose 不再把网关控制面 admin-tls 挂进 wparse"
+fi
+if grep -qE '^cert_file = "/data/identity/wparse-admin-tls\.crt\.pem"$' "${S}/sys/data-plane/wparse.local.toml" \
+  && grep -qE '^key_file = "/data/identity/wparse-admin-tls\.key\.pem"$' "${S}/sys/data-plane/wparse.local.toml"; then
+  ok "wparse.local.toml 管理面 TLS 指向 wparse-admin-tls"
+else
+  no "wparse.local.toml 管理面 TLS 未指向 wparse-admin-tls"
+fi
+if grep -qE '^\s*- "\$\{WPARSE_TLS_PORT\}:9443"$' "${COMPOSE}"; then
+  ok "compose 发布 9443 数据面安全入口"
+else
+  no "compose 没发布 \${WPARSE_TLS_PORT}:9443（安全入口不可达）"
+fi
 if [ "${RENDER_OK}" -eq 0 ]; then
   echo "  skip 未安装 gx：跳过 endpoint 渲染断言"
-elif grep -qE '^endpoint = "wparse:9000"$' "${SERVICE_TOML}" 2>/dev/null; then
-  ok "harvest 的 endpoint 与 tcp_1 同端口"
+elif grep -qE '^endpoint = "wparse:9443"$' "${SERVICE_TOML}" 2>/dev/null; then
+  ok "harvest 的 endpoint 与 tcp_tls 同端口"
 else
-  no "harvest 的 endpoint 与 tcp_1 不一致：$(grep -E '^endpoint' "${SERVICE_TOML}" 2>/dev/null || echo 渲染产物缺失)"
+  no "harvest 的 endpoint 与 tcp_tls 不一致：$(grep -E '^endpoint' "${SERVICE_TOML}" 2>/dev/null || echo 渲染产物缺失)"
 fi
 
 echo "⑧ 采集器身份落在共享的 state_dir 里（bootstrap 换的证书 run 看得见、重建不丢）"

@@ -1,0 +1,23 @@
+# 统一数据入口的安全通道（容器内 9443，宿主 `${WPARSE_TLS_PORT}`）。
+#
+# TLS + mTLS：服务端用独立的 `data-plane-tls` 叶证书（gateway-ca 签发，
+# SAN 含站点域名与 `wparse`，EKU=serverAuth），客户端证书由 agent CA 校验。
+# 证书由 compose 挂进 /data/identity/（data-plane-tls.*.pem、agent-ca.crt.pem）。
+#
+# 与明文过渡入口 `tcp_1`（9000）帧格式、data_format、路由完全一致：
+# 只换传输层，不要求新规则 / 新 OML。
+#
+# `instances = 2`：与 tcp_1 同口径 —— 两个生产者（agent 上送 / harvest 快照）
+# 共用一条 source 时，读循环按连接串行，必须至少两个读实例，避免大帧阻塞另一条连接。
+key = "tcp_tls"
+enable = true
+connect = "tcp_src"
+tags = []
+
+[params]
+addr = "0.0.0.0"
+port = 9443
+framing = "len"
+data_format = "ndjson"
+instances = 2
+tls = { enabled = true, cert = "/data/identity/data-plane-tls.crt.pem", key = "/data/identity/data-plane-tls.key.pem", ca = "/data/identity/agent-ca.crt.pem" }

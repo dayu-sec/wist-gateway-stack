@@ -85,8 +85,10 @@ protect:
 #
 # `identity/`（dev/prod 共用）里：
 #   gateway/ —— `gateway-ca.{crt,key}.pem`（agent 信任锚；换锚 = 全队 agent 重装）、`agent-ca.*`
-#               （给 agent 签客户端证书）、`admin-tls.*`（网关叶）、`install-script-signing-*.pkcs8.pem`、
+#               （给 agent 签客户端证书）、`admin-tls.*`（网关控制面叶）、`install-script-signing-*.pkcs8.pem`、
 #               `knowledge-signing.pub.pem`、`wist-gateway-pub.toml`（对外域名 / 归属）；
+#   data-plane/ —— `data-plane-tls.{crt,key}.pem`（数据面 9443 独立服务端叶；SAN 只含 wparse；私钥只挂进 wparse）；
+#   wparse-admin/ —— `wparse-admin-tls.{crt,key}.pem`（wparse 管理面 19090 独立服务端叶；私钥只挂进 wparse）；
 #   web/     —— `web-ca.*` / `web-tls.*`（前端站点证书）。
 #
 # **为什么含私钥**：身份是「证书 + 私钥」一对，**只留公开半不自足** —— 丢了私钥就签不出新的叶/客户端证书

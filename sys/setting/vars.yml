@@ -49,6 +49,7 @@ system:
     value: 443
   - name: WEB_PORT
     value: 8443
+  # 仅绑宿主回环（compose 里 127.0.0.1:${VM_PORT}:8428）；本栈内部走服务名，不需要对外发布。
   - name: VM_PORT
     value: 18429
   # 网关查询观测后端（VictoriaMetrics）的地址：**随运行形态变**。
@@ -57,9 +58,13 @@ system:
   #   否则「数据采集」页会 502（failed to query pipeline metrics）。
   - name: VICTORIA_METRICS_URL
     value: http://victoria-metrics:8428
-  # 数据面入口端口：agentd 往这台上送日志/遥测（容器内是 wparse 的 source tcp_1:9000）
+  # 数据面入口端口：
+  #   · WPARSE_PORT：明文过渡入口（容器内 source tcp_1:9000），保留给旧 agentd / 旧客户端
+  #   · WPARSE_TLS_PORT：安全入口（容器内 source tcp_tls:9443，TLS + mTLS；harvest 走这里）
   - name: WPARSE_PORT
     value: 9000
+  - name: WPARSE_TLS_PORT
+    value: 9443
   # syslog 采集入口（裸 syslog，不走 agent 信封）：设备/中间件直接往这里发 RFC3164/5424。
   # 容器内 source `syslog_tcp_1` / `syslog_udp_1` 固定绑 1514（TCP / UDP 同号、互不冲突）；
   # 这两个只改**宿主**端口。标准口是 514，但宿主 514 常被 rsyslog 占用、rootless Docker
@@ -351,7 +356,7 @@ system:
   # `harvest` 的 `--cost` 每 COST_RUN_INTERVAL 检查两个目标（各自幂等）：
   #   · 上一个自然月的整月账单（CHARGE，只采一次）
   #   · 昨天那一天的按日消耗（CONSUMPTION，每天一个新范围）
-  # 账单按分片发**同一个数据面入口**（`wparse:9000`），用自己的帧标记 ` CBILL: `
+  # 账单按分片发**同一个数据面入口**（`wparse:9443` 安全入口），用自己的帧标记 ` CBILL: `
   # （资产是 ` DSNAP: `），由数据面按 `log_type` 路由到计算区的 `wist-cost`。
   # **本栈不装成本库、不跑入账**，本地也不落 manifest（只有发送失败排障用的暂存分片）。
   - name: COST_RUN_INTERVAL

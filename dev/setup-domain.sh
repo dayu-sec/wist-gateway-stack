@@ -108,7 +108,7 @@ require_cmd python3
 
 [[ -f "${CONFIG}" ]] || die "找不到网关配置：${CONFIG}
 先启动网关生成配置（**别**手跑 init-config：它会换掉 admin token）"
-mkdir -p "${IDENTITY_PUBLIC}" "${IDENTITY_PRIVATE}"
+mkdir -p "${IDENTITY_PUBLIC}" "${IDENTITY_PRIVATE}" "${DP_PUBLIC}" "${DP_PRIVATE}"
 
 # ── 监听与对外基址 ────────────────────────────────────────────────────────────
 # 对外基址里的端口：未显式设置时按监听端口推导 —— 443 是默认端口，不写出来更标准；
@@ -144,6 +144,20 @@ CA_CRT="${IDENTITY_PUBLIC}/gateway-ca.crt.pem"
 LEAF_KEY="${IDENTITY_PRIVATE}/admin-tls.key.pem"
 LEAF_CRT="${IDENTITY_PUBLIC}/admin-tls.crt.pem"
 LEAF_EXT="${IDENTITY_PRIVATE}/.admin-tls.ext" # 临时扩展文件：用隐藏名，别留垃圾
+DP_IDENTITY="${STACK_ROOT}/identity/data-plane"
+DP_PUBLIC="${DP_IDENTITY}/public"
+DP_PRIVATE="${DP_IDENTITY}/private"
+DP_LEAF_KEY="${DP_PRIVATE}/data-plane-tls.key.pem"
+DP_LEAF_CRT="${DP_PUBLIC}/data-plane-tls.crt.pem"
+DP_LEAF_EXT="${DP_PRIVATE}/.data-plane-tls.ext"
+DP_CSR="${DP_PRIVATE}/.data-plane-tls.csr.pem"
+WA_IDENTITY="${STACK_ROOT}/identity/wparse-admin"
+WA_PUBLIC="${WA_IDENTITY}/public"
+WA_PRIVATE="${WA_IDENTITY}/private"
+WA_LEAF_KEY="${WA_PRIVATE}/wparse-admin-tls.key.pem"
+WA_LEAF_CRT="${WA_PUBLIC}/wparse-admin-tls.crt.pem"
+WA_LEAF_EXT="${WA_PRIVATE}/.wparse-admin-tls.ext"
+WA_CSR="${WA_PRIVATE}/.wparse-admin-tls.csr.pem"
 
 note() {
   echo "  $*"
@@ -233,6 +247,60 @@ EOF
       -out "${LEAF_CRT}" -days 397 -sha384 -extfile "${LEAF_EXT}" >/dev/null 2>&1
     rm -f "${CSR}"
     note "自签叶证书：${LEAF_CRT}（--no-ca：叶证书同时是信任锚）"
+  fi
+
+  # ②b 数据面叶证书：独立私钥，只挂进 wparse；SAN **只含** wparse（不含站点域名，
+  #     数据面私钥泄露也不能冒充控制面）。
+  DP_SAN="DNS:wparse"
+  cat >"${DP_LEAF_EXT}" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=${DP_SAN}
+EOF
+  if [[ ! -f "${DP_LEAF_KEY}" ]]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "${DP_LEAF_KEY}" >/dev/null 2>&1
+    chmod 600 "${DP_LEAF_KEY}"
+  fi
+  openssl req -new -key "${DP_LEAF_KEY}" -out "${DP_CSR}" -subj "/CN=wparse" >/dev/null 2>&1
+  if [[ "${USE_CA}" == "1" ]]; then
+    openssl x509 -req -in "${DP_CSR}" -CA "${CA_CRT}" -CAkey "${CA_KEY}" \
+      -CAserial "${IDENTITY_PRIVATE}/gateway-ca.crt.srl" -CAcreateserial \
+      -out "${DP_LEAF_CRT}" -days 397 -sha384 -extfile "${DP_LEAF_EXT}" >/dev/null 2>&1
+    rm -f "${DP_CSR}"
+    note "用 CA 签出数据面叶证书：${DP_LEAF_CRT}（SAN: ${DP_SAN}）"
+  else
+    openssl x509 -req -in "${DP_CSR}" -signkey "${DP_LEAF_KEY}" \
+      -out "${DP_LEAF_CRT}" -days 397 -sha384 -extfile "${DP_LEAF_EXT}" >/dev/null 2>&1
+    rm -f "${DP_CSR}"
+    note "自签数据面叶证书：${DP_LEAF_CRT}（--no-ca）"
+  fi
+
+  # ②c wparse 管理面叶证书：独立私钥，只挂进 wparse；gwlinkd 走 127.0.0.1。
+  WA_SAN="IP:127.0.0.1,DNS:localhost"
+  mkdir -p "${WA_PUBLIC}" "${WA_PRIVATE}"
+  cat >"${WA_LEAF_EXT}" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=${WA_SAN}
+EOF
+  if [[ ! -f "${WA_LEAF_KEY}" ]]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "${WA_LEAF_KEY}" >/dev/null 2>&1
+    chmod 600 "${WA_LEAF_KEY}"
+  fi
+  openssl req -new -key "${WA_LEAF_KEY}" -out "${WA_CSR}" -subj "/CN=wparse-admin" >/dev/null 2>&1
+  if [[ "${USE_CA}" == "1" ]]; then
+    openssl x509 -req -in "${WA_CSR}" -CA "${CA_CRT}" -CAkey "${CA_KEY}" \
+      -CAserial "${IDENTITY_PRIVATE}/gateway-ca.crt.srl" -CAcreateserial \
+      -out "${WA_LEAF_CRT}" -days 397 -sha384 -extfile "${WA_LEAF_EXT}" >/dev/null 2>&1
+    rm -f "${WA_CSR}"
+    note "用 CA 签出 wparse 管理面叶证书：${WA_LEAF_CRT}（SAN: ${WA_SAN}）"
+  else
+    openssl x509 -req -in "${WA_CSR}" -signkey "${WA_LEAF_KEY}" \
+      -out "${WA_LEAF_CRT}" -days 397 -sha384 -extfile "${WA_LEAF_EXT}" >/dev/null 2>&1
+    rm -f "${WA_CSR}"
+    note "自签 wparse 管理面叶证书：${WA_LEAF_CRT}（--no-ca）"
   fi
 else
   note "DRY_RUN：跳过证书生成/复用"

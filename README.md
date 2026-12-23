@@ -19,7 +19,7 @@
   （`admin_api_token`、`public_base_url`、`victoria_metrics_url`、`[content]` …）且含**密钥**，
   **绝不入库**。
 - **`identity/` —— 不分开（dev/prod 共用一份）**：站点身份（CA / 证书 / 私钥 / 对外域名）是**站点级**的，
-  已从资源树里拆出来放**栈根** `identity/gateway/{public,private}`（前端那份是 `identity/web/{public,private}`）——
+  已从资源树里拆出来放**栈根** `identity/gateway/{public,private}`（数据面独立服务端证书在 `identity/data-plane/{public,private}`、wparse 管理面在 `identity/wparse-admin/{public,private}`，前端那份是 `identity/web/{public,private}`）——
   这样换域名 / 重签叶证书只动**一处**，两边看到的是同一张 CA 与信任锚。配置里按相对配置目录的
   `identity/public|private/…` 引用它。
 - **`sys/data-plane/` —— 不用分开**：`sys/data-plane/{conf,connectors,models,topology}` 是 warp-parse 的
@@ -36,8 +36,8 @@
 |---|---|---|---|
 | `gateway` | 控制面后端（HTTPS API，rustls） | `${GATEWAY_PORT}:3000` | `dy-sec.tencentcloudcr.com/cloud/wist-gateway` |
 | `web` | 前端入口（nginx：TLS + 静态 + `/api` 反代） | `${WEB_PORT}:443`（HTTPS） | `dy-sec.tencentcloudcr.com/cloud/wist-gateway-web` |
-| `wparse` | 数据平台 ELT 引擎 | `${WPARSE_PORT}:9000`（agent 数据入口）<br>`${WPARSE_SYSLOG_TCP_PORT}:1514/tcp`（syslog TCP 采集）<br>`${WPARSE_SYSLOG_UDP_PORT}:1514/udp`（syslog UDP 采集）<br>`127.0.0.1:${WPARSE_ADMIN_PORT}:19090`（本机管理面） | 上游 `ghcr.io/wp-labs/warp-parse`（变量 `WARP_SPC` + `WPARSE_TAG`） |
-| `victoria-metrics` | 指标存储 | `${VM_PORT}:8428` | `victoriametrics/victoria-metrics` |
+| `wparse` | 数据平台 ELT 引擎 | `${WPARSE_PORT}:9000`（数据面明文过渡入口）<br>`${WPARSE_TLS_PORT}:9443`（数据面 TLS + mTLS 入口）<br>`${WPARSE_SYSLOG_TCP_PORT}:1514/tcp`（syslog TCP 采集）<br>`${WPARSE_SYSLOG_UDP_PORT}:1514/udp`（syslog UDP 采集）<br>`127.0.0.1:${WPARSE_ADMIN_PORT}:19090`（本机管理面） | 上游 `ghcr.io/wp-labs/warp-parse`（变量 `WARP_SPC` + `WPARSE_TAG`） |
+| `victoria-metrics` | 指标存储 | `127.0.0.1:${VM_PORT}:8428`（仅本机） | `victoriametrics/victoria-metrics` |
 
 > **镜像两处源**：两个发布流水线都双推 —— `ghcr.io/dayu-sec/*`（境外）与 `dy-sec.tencentcloudcr.com/cloud/*`（腾讯云 TCR，国内快）。compose 里的镜像源与 tag 都是变量：改**产品默认**改 `sys/setting/vars.yml`（默认 TCR），改**本环境用什么**改 `values/value.yml`（推荐，一条命令生效，见「变量与本地化」）。
 >
@@ -98,7 +98,11 @@
 
 > **端口口径**：网关那侧 **HTTPS**（宿主 `443` → 容器 `3000`，**agentd 直连**，不经代理）；前端那侧 `8443:443`，nginx **自己终止 TLS**（证书是**页面自己的**，`scripts/init-web-tls.sh` 生成），入口 `https://<host>:8443`。两个入口各自独立：页面 nginx 只把浏览器的 `/api` 反代回网关，agentd 直接走网关端口。
 >
-> **数据面入口**：agent 上送日志/遥测是打到 **wparse 的 `9000`**（`${WPARSE_PORT}:9000`，明文 TCP，需对 agent 网络可达）——和控制面 `443` 是两条独立的通道；agent 用的上送地址由网关管理面下发（`/api/v1/admin/agent/uplink`），要与这个对外端口一致。
+> **数据面入口**：有两条同帧格式、同路由的入口 —— 控制面 `443` 是另一条独立通道。
+> - **`9443`（`${WPARSE_TLS_PORT}`，source `tcp_tls`）**：TLS + mTLS，服务端用独立的 `identity/data-plane` 叶证书（**SAN 只含 `wparse`**，不含站点域名，数据面私钥泄露不能冒充控制面），客户端证书由 `agent CA` 校验；agentd 按 `wparse` 做 SNI/主机名校验，同栈 harvest 用 bootstrap 换来的 agent CA 证书走这里。
+> - **`9000`（`${WPARSE_PORT}`，source `tcp_1`）**：明文过渡入口，保留给尚未升级的旧 agentd / 旧客户端；机队切换完成后可下线。
+>
+> agent 用的上送地址由网关管理面下发（`/api/v1/admin/agent/uplink`），要与实际入口一致。
 >
 > **syslog 采集入口**：设备/中间件直接发的裸 syslog（RFC3164/5424）可用 **TCP 与 UDP 两种传输**，容器内都监听 `1514`（协议不同、同号不冲突）：
 > `TCP` → `${WPARSE_SYSLOG_TCP_PORT}:1514/tcp`（source `syslog_tcp_1`），`UDP` → `${WPARSE_SYSLOG_UDP_PORT}:1514/udp`（source `syslog_udp_1`），宿主默认都是 `1514`。**只发布端口不配 source 不会出数**。
@@ -116,7 +120,9 @@
   Gateway **不持有 CNB 凭据**；只为 `wparse` 挂载 Center CA（`GIT_SSL_CAINFO`）。
 - **管理面**：配置在**项目根的 `wparse.local.toml`**（`sys/data-plane/wparse.local.toml` 随种子落到工作根），
   不在 `conf/wparse.toml` —— 否则 `project_remote` 的 infra 同步会整体替换 `conf/`，把管理面端口重置成远端模板值。
-  容器内绑 `0.0.0.0:19090` + TLS（复用 `identity/gateway` 的 admin-tls）；
+  容器内绑 `0.0.0.0:19090` + TLS（用独立的 `identity/wparse-admin` 叶证书，SAN 仅 `127.0.0.1`/`localhost`，
+  **不挂网关控制面的 admin-tls** —— 否则 wparse 被攻破就能拿到控制面服务端私钥）；数据面 `9443` 用独立的
+  `identity/data-plane` 叶证书/私钥（SAN 只含 `wparse`，只挂进 wparse）。
   宿主**只发布** `127.0.0.1:${WPARSE_ADMIN_PORT}:19090`，由本机 `gwlinkd` 调用。
   **不要**改成 `0.0.0.0:19090:19090`。
   TLS **不能关**：WarpParse 硬校验 `non-loopback admin_api.bind '<bind>' requires admin_api.tls.enabled=true`；
@@ -193,7 +199,7 @@ wist-gateway-stack/
 | gx | **≥ 0.14**（`localize` 阶段流程；缺失时 `localize` 只写 `.env`，权限 `--apply` 也不会执行） | `gx -V` |
 | 执行账号 | 普通账号 + **已加入 `docker` 组**（等价于本机高权限，按安全要求评估）；部署目录由它拥有 | `id -nG`（输出里应含 `docker`） |
 | 容器组 | 部署账号**已在容器 gid（`999`）组里** —— `gops sys perms --apply` 只 `chmod`/`chgrp`、不改属主、不提权，不在组里会整片挂载一起报 `Operation not permitted`（见「权限与运行身份」） | `id -G`（输出里应含 `999`）；或 `./scripts/check-stack.sh --only prereq`（`prereq.container_gid`） |
-| 端口 | 宿主 `443`（网关，agentd 直连）、`8443`（页面）、`9000`（数据面 TCP）、`1514/tcp` + `1514/udp`（syslog 采集）、`18429`（指标） | 见 `sys/setting/vars.yml` |
+| 端口 | 宿主 `443`（网关，agentd 直连）、`8443`（页面）、`9000`（数据面明文过渡）、`9443`（数据面 TLS + mTLS）、`1514/tcp` + `1514/udp`（syslog 采集）、`127.0.0.1:18429`（指标，仅本机） | 见 `sys/setting/vars.yml` |
 
 > 为什么必须 Compose V2：`gops run` 固定发 `docker compose …`，**没有 v1 回退**。缺插件时报的是
 > `unknown shorthand flag: 'f' in -f`（docker 认不出 `compose`，就继续把后面的 `-f` 当自己的全局选项），
@@ -258,7 +264,7 @@ gops sys localize
 
 compose 还挂这些路径：
 
-1. `configs/gateway/` —— 网关配置 + `wist-gateway.value.json`。**仓库不含**，由 `scripts/init-gateway.sh` 现场备料 + 模板渲染（见下 A）。compose **只挂其中四块**：`wist-gateway.toml`、`knowledge/`（只读）、`state/`、`logs/`（读写）；`wist-gateway.value.json` 是渲染源，不进容器。另有站点身份 `identity/gateway/`（证书 / 私钥 / 信任锚 / `wist-gateway-pub.toml`，由同一脚本写入**栈根**），只读挂到容器 `/config/identity`。
+1. `configs/gateway/` —— 网关配置 + `wist-gateway.value.json`。**仓库不含**，由 `scripts/init-gateway.sh` 现场备料 + 模板渲染（见下 A）。compose **只挂其中四块**：`wist-gateway.toml`、`knowledge/`（只读）、`state/`、`logs/`（读写）；`wist-gateway.value.json` 是渲染源，不进容器。另有站点身份 `identity/gateway/`（证书 / 私钥 / 信任锚 / `wist-gateway-pub.toml`，由同一脚本写入**栈根**），只读挂到容器 `/config/identity`；数据面独立叶证书 `identity/data-plane/` 与 wparse 管理面证书 `identity/wparse-admin/` 只挂进 wparse。
    > `configs/gateway/` **本身不再是挂载源**：它必须由 `gops sys localize` 以**部署账号**创建。
    > **不要先 `docker compose up` 再 localize** —— Docker 会以 root 建出缺失的挂载源，而且缺失的
    > `wist-gateway.toml` 会被建成同名**目录**（之后渲染会失败）。

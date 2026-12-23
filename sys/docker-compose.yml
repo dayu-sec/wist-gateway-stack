@@ -3,12 +3,13 @@
 # 端口约定（宿主:容器；宿主端口的值见 sys/setting/vars.yml，客户在 values/value.yml 覆盖）：
 #   gateway          ${GATEWAY_PORT}:3000    控制面后端（HTTPS；默认 443 —— 也是 agentd 直连的入口）
 #   web              ${WEB_PORT}:443         前端入口（静态托管 + /api 反代；默认 8443）
-#   victoria-metrics ${VM_PORT}:8428         指标（默认 18429）
-#   wparse           ${WPARSE_PORT}:9000     数据面入口（agent 上送，明文 TCP；默认 9000）
+#   victoria-metrics 127.0.0.1:${VM_PORT}:8428  指标（仅本机；默认 18429）
+#   wparse           ${WPARSE_PORT}:9000     数据面明文过渡入口（旧 agentd / 旧客户端；默认 9000）
+#                    ${WPARSE_TLS_PORT}:9443   数据面 TLS + mTLS 入口（harvest / 新客户端；默认 9443）
 #                    ${WPARSE_SYSLOG_TCP_PORT}:1514/tcp  syslog 采集入口（裸 TCP；默认 1514）
 #                    ${WPARSE_SYSLOG_UDP_PORT}:1514/udp  syslog 采集入口（裸 UDP；默认 1514）
 #
-# 容器内端口是**应用契约**，写死（3000/443/8428/9000/1514）；宿主端口才是变量 —— 两边不要写混。
+# 容器内端口是**应用契约**，写死（3000/443/8428/9000/9443/1514）；宿主端口才是变量 —— 两边不要写混。
 #
 # 值来源（gops 系统约定）：
 #   - 随环境/客户变化的量（镜像源与 tag、宿主端口、保留期、时区、挂载路径）统一用
@@ -59,7 +60,9 @@ services:
     logging: *default-logging
     restart: unless-stopped
     ports:
-      - "${VM_PORT}:8428"
+      # 仅本栈使用（wparse 走服务名 victoria-metrics:8428），不对外暴露：绑回环，
+      # 避免无认证的 VM 端口被宿主所在网络上的任意主机读/写/删指标。
+      - "127.0.0.1:${VM_PORT}:8428"
     volumes:
       - metrics_data:/storage
       - ${TZ_RUNTIME_DIR}:/etc/tz-runtime:ro
@@ -89,7 +92,7 @@ services:
   #   - 运行态直接挂到 /data 下的两个子路径：/data/data（输出）与 /data/.run（引擎状态）。
   # 关键：**不把输出/运行态挂成 /data 这一整根**（否则宿主的数据目录就是容器根，配置还要嵌进去）。
   # 但要注意：`${WPARSE_RUN_WORK}:/data` 本身就是父 bind，**子挂载点（/data/data、/data/.run、
-  # /data/identity/{admin-tls.*.pem,trust}）只能落在宿主这份工作目录里**，缺失时由 Docker 守护
+  # /data/identity/{wparse-admin-tls.*.pem,data-plane-tls.*.pem,agent-ca.crt.pem,trust}）只能落在宿主这份工作目录里**，缺失时由 Docker 守护
   # 进程以 **root** 建（空目录 / 空文件）。那样部署账号既 chown 不动也 chmod 不动 → `gops sys
   # perms --apply` 会整片「属主 0:999」失败。所以 `scripts/init-wparse-admin.sh`（localize 阶段，
   # 先于 perms apply）以部署账号预建这些嵌套挂载点；Docker 看到已存在就不会再创建。
@@ -97,7 +100,8 @@ services:
   # （属主=部署账号、属组=999、2770 setgid）——不靠「目录是谁创建的」。
   #
   # 管理面（WarpStation 发布链路）：容器内 0.0.0.0:19090 + TLS；宿主**只发布 127.0.0.1**，
-  # 由本机 gwlinkd 调用。证书复用 identity/gateway 的 admin-tls。
+  # 由本机 gwlinkd 调用。证书用 wparse 自己的独立叶证书（identity/wparse-admin），
+  # 不挂网关控制面的 admin-tls —— 否则 wparse 被攻破就能拿到控制面服务端私钥。
   # token 权限：WarpParse 要求 token 文件 **0600 且属主为运行用户**；而 `gops sys perms` 会把
   # bind 挂载里的文件统一成 0660。因此把 `/data/.run` 改成**命名卷**（不受 perms 管理），
   # 由 wparse-run-init 在容器内以 999 身份从宿主 `.run/admin_api.token.host` 复制并 chmod 600；
@@ -261,18 +265,27 @@ services:
       - wparse-run:/data/.run
       # 输出目录继续用宿主 bind（便于现场查看/备份）
       - ${WPARSE_RUN_DATA}:/data/data
-      # 管理面 TLS（复用网关 admin-tls）与 Center CA
-      - ./identity/gateway/public/admin-tls.crt.pem:/data/identity/admin-tls.crt.pem:ro
-      - ./identity/gateway/private/admin-tls.key.pem:/data/identity/admin-tls.key.pem:ro
+      # 管理面 TLS（wparse 独立叶证书；SAN=127.0.0.1,localhost；只挂进 wparse）
+      - ./identity/wparse-admin/public/wparse-admin-tls.crt.pem:/data/identity/wparse-admin-tls.crt.pem:ro
+      - ./identity/wparse-admin/private/wparse-admin-tls.key.pem:/data/identity/wparse-admin-tls.key.pem:ro
+      # 数据面独立服务端证书/私钥（由 gateway-ca 签发；SAN 只含 wparse，不含站点域名；
+      # 网关容器不挂载这份私钥，只有 wparse 持有）
+      - ./identity/data-plane/public/data-plane-tls.crt.pem:/data/identity/data-plane-tls.crt.pem:ro
+      - ./identity/data-plane/private/data-plane-tls.key.pem:/data/identity/data-plane-tls.key.pem:ro
+      # 数据面 mTLS：校验 agent / harvest 的客户端证书（与网关注册同一把 agent CA）
+      - ./identity/gateway/public/agent-ca.crt.pem:/data/identity/agent-ca.crt.pem:ro
       # 信任锚：挂**目录**（可能为空），不挂单文件 —— 真身在 identity/gwlinkd/control-center.pem，
       # 由 init-gwlinkd-pub.sh 投影到这里；没有中心 CA 时目录空着也是合法现场。
       - ./identity/gwlinkd/trust:/data/identity/trust:ro
       # 时区数据（只读，栈内路径 —— 不挂宿主系统文件，见 scripts/init-timezone.sh）
       - ${TZ_RUNTIME_DIR}:/etc/tz-runtime:ro
     ports:
-      # agent 数据面入口（wparse source tcp_1）。明文，需对 agent 可达；
-      # 管控面 agent 上送地址由网关下发（/api/v1/admin/agent/uplink），要与这里一致。
+      # 数据面明文过渡入口（wparse source tcp_1）。保留给尚未升级的旧 agentd；
+      # 需对 agent 可达；管控面 agent 上送地址由网关下发（/api/v1/admin/agent/uplink）。
       - "${WPARSE_PORT}:9000"
+      # 数据面安全入口（wparse source tcp_tls）。TLS + mTLS（客户端证书由 agent CA 校验），
+      # 服务端用独立的 data-plane-tls 叶证书；与 9000 同帧格式、同路由，只换传输层。
+      - "${WPARSE_TLS_PORT}:9443"
       # syslog TCP 采集入口（裸 RFC3164/5424 / rsyslog 转发）：宿主 1514/tcp → 容器 1514/tcp。
       # 容器侧由 source `syslog_tcp_1`（connect = syslog_tcp_src）监听；与 UDP 同号、协议不同不冲突。
       # 两个入口必须**同语义**：source 里都显式 `header_mode = "keep"`。只要一边是 skip，

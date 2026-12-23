@@ -22,7 +22,9 @@
 #   <栈根>/identity/gateway/public/gateway-ca.crt.pem           # 网关 CA 证书（锚；公开）
 #   <栈根>/identity/gateway/private/gateway-ca.key.pem          # 网关 CA 私钥（**务必备份**）
 #   <栈根>/identity/gateway/{public,private}/agent-ca.*.pem     # agent CA（签 agent 客户端证书；私钥务必备份）
-#   <栈根>/identity/gateway/{public,private}/admin-tls.*.pem    # 网关叶证书（CA 签；可轮换）
+#   <栈根>/identity/gateway/{public,private}/admin-tls.*.pem    # 网关控制面叶证书（CA 签；可轮换）
+#   <栈根>/identity/data-plane/{public,private}/data-plane-tls.*.pem  # 数据面 9443 叶证书（独立私钥，只挂 wparse；SAN 只含 wparse）
+#   <栈根>/identity/wparse-admin/{public,private}/wparse-admin-tls.*.pem  # wparse 管理面 19090 叶证书（独立私钥，只挂 wparse）
 #   <dir>/wist-gateway.value.json                           # 渲染模板用的值（url / 报告目录 / 验签公钥）
 #   <栈根>/.wist/sec-value.yml                                # 密钥文件：admin token（网关 `${SEC_ADMIN_TOKEN}` 的来源）
 #
@@ -75,6 +77,21 @@ CA_KEY="$PRIV/gateway-ca.key.pem"
 CA_CRT="$PUB/gateway-ca.crt.pem"
 TLS_CRT="$PUB/admin-tls.crt.pem"
 TLS_KEY="$PRIV/admin-tls.key.pem"
+# 数据面身份与 gateway 容器挂载的 identity/gateway 分开：网关容器看不到数据面私钥。
+DATA_PLANE_IDENTITY="$ROOT/identity/data-plane"
+DP_PUB="$DATA_PLANE_IDENTITY/public"
+DP_PRIV="$DATA_PLANE_IDENTITY/private"
+mkdir -p "$DP_PUB" "$DP_PRIV"
+DP_TLS_CRT="$DP_PUB/data-plane-tls.crt.pem"
+DP_TLS_KEY="$DP_PRIV/data-plane-tls.key.pem"
+# wparse 管理面（19090）独立叶证书：不能用网关控制面 admin-tls，否则 wparse 被攻破即拿到
+# 控制面服务端私钥。宿主 gwlinkd 走 https://127.0.0.1:<port> + gateway-ca，SAN 需含 127.0.0.1。
+WPARSE_ADMIN_IDENTITY="$ROOT/identity/wparse-admin"
+WA_PUB="$WPARSE_ADMIN_IDENTITY/public"
+WA_PRIV="$WPARSE_ADMIN_IDENTITY/private"
+mkdir -p "$WA_PUB" "$WA_PRIV"
+WA_TLS_CRT="$WA_PUB/wparse-admin-tls.crt.pem"
+WA_TLS_KEY="$WA_PRIV/wparse-admin-tls.key.pem"
 VALUE_JSON="$DIR/wist-gateway.value.json"
 CERT_DAYS="${CERT_DAYS:-397}"
 CA_DAYS="${CA_DAYS:-3650}"
@@ -299,6 +316,101 @@ EOF
     -out "$TLS_CRT" -days "$CERT_DAYS" -sha384 -extfile "$ext" >/dev/null 2>&1
   rm -f "$csr" "$ext"
   note "已用 CA 签发网关叶证书：${TLS_CRT}（SAN: ${domain},localhost,127.0.0.1）"
+fi
+
+# ②b 数据面叶证书（独立私钥；只挂进 wparse，网关容器不挂载这份私钥）
+#     SAN **只含** `wparse`（不含站点域名）：数据面私钥被窃时不能冒充控制面（控制面域名校验）。
+#     幂等判据：缺 / 与当前 CA 不对应 / SAN 不是恰好 {wparse} → 重签。
+#     判 SAN 是否**恰好**只有 wparse：旧证书带站点域名时也要重签去掉。
+dp_san_is_wparse_only() {
+  local entries count=0 san
+  entries="$(wist_san_dns "$1" 2>/dev/null)" || return 2
+  while IFS= read -r san; do
+    [[ -z "$san" ]] && continue
+    count=$((count + 1))
+    [[ "$(printf '%s' "$san" | tr '[:upper:]' '[:lower:]')" == "wparse" ]] || return 1
+  done <<<"${entries}"
+  [[ "$count" == 1 ]] && return 0 || return 1
+}
+dp_leaf_ok=0
+if [[ -f "$DP_TLS_CRT" && -f "$DP_TLS_KEY" ]] \
+  && openssl verify -CAfile "$CA_CRT" "$DP_TLS_CRT" >/dev/null 2>&1; then
+  dp_san_rc=0
+  dp_san_is_wparse_only "$DP_TLS_CRT" || dp_san_rc=$?
+  case "$dp_san_rc" in
+    0) dp_leaf_ok=1 ;;
+    2) echo "  [WARN] 读不出数据面叶证书 SAN（openssl: $(wist_openssl_desc)），按「SAN 非 wparse-only」重签：${DP_TLS_CRT}" >&2 ;;
+  esac
+fi
+if [[ "$dp_leaf_ok" == 1 ]]; then
+  note "数据面叶证书已由当前 CA 签发且 SAN 只含 wparse，跳过：${DP_TLS_CRT}"
+else
+  if [[ -f "$DP_TLS_CRT" ]]; then
+    note "已有数据面叶证书与当前 CA 不对应或 SAN 不是只含 wparse，重签"
+  fi
+  if [[ ! -f "$DP_TLS_KEY" ]]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$DP_TLS_KEY" >/dev/null 2>&1
+    chmod 600 "$DP_TLS_KEY"
+  fi
+  dp_ext="$DP_PRIV/.leaf.ext"
+  dp_csr="$DP_PRIV/.leaf.csr"
+  cat >"$dp_ext" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:wparse
+EOF
+  openssl req -new -key "$DP_TLS_KEY" -out "$dp_csr" -subj "/CN=wparse" >/dev/null 2>&1
+  openssl x509 -req -in "$dp_csr" -CA "$CA_CRT" -CAkey "$CA_KEY" \
+    -CAserial "$PRIV/gateway-ca.crt.srl" -CAcreateserial \
+    -out "$DP_TLS_CRT" -days "$CERT_DAYS" -sha384 -extfile "$dp_ext" >/dev/null 2>&1
+  rm -f "$dp_csr" "$dp_ext"
+  note "已用 CA 签发数据面叶证书：${DP_TLS_CRT}（SAN: wparse）"
+fi
+
+# ②c wparse 管理面叶证书（独立私钥；只挂进 wparse）
+#     宿主 gwlinkd 连 https://127.0.0.1:<port>，用 gateway-ca 验证服务端，SAN 必须含 127.0.0.1。
+#     幂等判据：缺 / 与当前 CA 不对应 / SAN 缺 localhost 或 127.0.0.1 → 重签。
+wa_leaf_ok=0
+if [[ -f "$WA_TLS_CRT" && -f "$WA_TLS_KEY" ]] \
+  && openssl verify -CAfile "$CA_CRT" "$WA_TLS_CRT" >/dev/null 2>&1; then
+  wa_san_ok=0
+  wist_san_covers_domain "$WA_TLS_CRT" "localhost" || wa_san_ok=1
+  if [[ "$wa_san_ok" == 0 ]]; then
+    wa_text="$(openssl x509 -in "$WA_TLS_CRT" -noout -text 2>/dev/null || true)"
+    case "$wa_text" in
+      *"IP Address:127.0.0.1"*) ;;
+      *) wa_san_ok=1 ;;
+    esac
+  fi
+  if [[ "$wa_san_ok" == 0 ]]; then
+    wa_leaf_ok=1
+  fi
+fi
+if [[ "$wa_leaf_ok" == 1 ]]; then
+  note "wparse 管理面叶证书已由当前 CA 签发且 SAN 含 127.0.0.1/localhost，跳过：${WA_TLS_CRT}"
+else
+  if [[ -f "$WA_TLS_CRT" ]]; then
+    note "已有 wparse 管理面叶证书与当前 CA 不对应或缺 127.0.0.1/localhost SAN，重签"
+  fi
+  if [[ ! -f "$WA_TLS_KEY" ]]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$WA_TLS_KEY" >/dev/null 2>&1
+    chmod 600 "$WA_TLS_KEY"
+  fi
+  wa_ext="$WA_PRIV/.leaf.ext"
+  wa_csr="$WA_PRIV/.leaf.csr"
+  cat >"$wa_ext" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=IP:127.0.0.1,DNS:localhost
+EOF
+  openssl req -new -key "$WA_TLS_KEY" -out "$wa_csr" -subj "/CN=wparse-admin" >/dev/null 2>&1
+  openssl x509 -req -in "$wa_csr" -CA "$CA_CRT" -CAkey "$CA_KEY" \
+    -CAserial "$PRIV/gateway-ca.crt.srl" -CAcreateserial \
+    -out "$WA_TLS_CRT" -days "$CERT_DAYS" -sha384 -extfile "$wa_ext" >/dev/null 2>&1
+  rm -f "$wa_csr" "$wa_ext"
+  note "已用 CA 签发 wparse 管理面叶证书：${WA_TLS_CRT}（SAN: 127.0.0.1,localhost）"
 fi
 
 # ③ 管理 token 落**密钥文件**（不进配置、不进 value.json）：网关用 `${SEC_ADMIN_TOKEN}` 从它解析

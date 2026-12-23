@@ -108,9 +108,25 @@ contract:
 # 站点身份（`identity/`）已由上面的 `contract` **自动纳入备份**（取的是 `backup ∪ contract`），
 # 这里**不要**再列一遍 —— 同一路径写两处会触发 `contract.overlap`（诊断当声明错误报出）。
 backup:
-  # 发布态资源整目录：渲染出的配置（wist-gateway.toml / nginx.conf / *.value.json）+ **store 库**
-  # （agent 登记 / 已签凭据 —— 丢了 agent 要重建登记）+ logs + knowledge/initial。收整目录以便原样回放。
-  - configs
+  # 只收**现场态**：渲染出的配置（wist-gateway.toml / nginx.conf / *.value.json）+ **store 库**
+  # （agent 登记 / 已签凭据 —— 丢了 agent 要重建登记）+ 身份 / 知识 / 安装包投放目录。
+  # 不要改回整收 `configs`：`configs/gwlinkd/state` 是宿主 gwlinkd 守护进程的瞬态运行态
+  # （tasks/events.jsonl、升级簿记、tool-backups）会被并发创建/清理，备份扫到一半就可能 ENOENT；
+  # `*/logs` 与容器 state/logs 同样是持续写入/轮转的运行态，不该进备份（也因此不再收 2.5G 数据）。
+  - configs/gateway/wist-gateway.toml
+  - configs/gateway/wist-gateway.value.json
+  - configs/gateway/identity
+  - configs/gateway/knowledge
+  - configs/gateway/state/approver-package
+  - configs/gateway/state/install-package
+  - configs/gateway/state/key-services
+  - configs/gateway/state/knowledge
+  - configs/gateway/state/wist-gateway-store.db*
+  - configs/gwlinkd/gwlinkd.toml
+  - configs/gwlinkd/gwlinkd.value.json
+  - configs/harvest
+  - configs/runtime
+  - configs/web
   # 栈根现场密钥文件：admin token（`scripts/init-gateway.sh` 生成，**唯一一份、不可推导**）。
   # 丢了不是“要重装”，而是“口令被重新随机生成” ⇒ 恢复后所有用旧 token 的客户端（页面、
   # import-knowledge.sh / import-package.sh）全失效。与“还原能原样复原”是同一件事。

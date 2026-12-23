@@ -3,10 +3,12 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.30.0-alpha] - 2026-12-23
 
 ### 新增
 
+- 网关控制台代理中继：`gwlinkd.toml.tpl` 默认开启 `[gateway_proxy]`，中心可经 gwlinkd 访问本机 gateway-api
+  （配套 **`wist-gwlinkd >= 0.31.0-alpha`**，旧版 gwlinkd 会忽略该段）。
 - 数据面新增安全入口 `tcp_tls`（容器内 `9443`，宿主 `${WPARSE_TLS_PORT}` 默认 `9443`）：TLS + mTLS，
   服务端用独立叶证书 `identity/data-plane/data-plane-tls.{crt,key}.pem`（`gateway-ca` 签发，
   `EKU=serverAuth`，**SAN 只含 `wparse`**、不含站点域名；私钥只挂进 wparse），
@@ -19,6 +21,8 @@
   `wparse.local.toml` 证书路径。
 - `harvest` 数据面上送切到 `wparse:9443`（mTLS：CA=`gateway-ca`，客户端证书由 bootstrap 换取）。
 - VictoriaMetrics 宿主端口改为只绑 `127.0.0.1:${VM_PORT}:8428`（本栈内部走服务名），避免无认证指标端口对外暴露。
+- `GATEWAY_TAG` `v0.94.0-alpha` → **`v0.96.1-alpha`**：维护授权码（`wmg_…`）与管理员 / 维护员两种角色；
+  `WEB_TAG` `v0.75.0-alpha` → **`v0.76.0-alpha`**：中心托管控制台（维护授权码 / 代理模式）与独立登录页。
 - 配置/部署：`WPARSE_TLS_PORT=9443` 写入 `sys/setting/vars.yml` 与 `schema.yml`；compose 挂载新证书；
   `scripts/init-gateway.sh`/`dev/setup-domain.sh` 签发并幂等重签数据面与管理面叶证书；
   `backup-gateway.sh`、`README.md`、`sys-prj.yml` 同步。

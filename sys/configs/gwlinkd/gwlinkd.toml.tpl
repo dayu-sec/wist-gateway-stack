@@ -106,6 +106,11 @@ binary = "gx"
 # Center 的 wparse-proxy 把发布/状态请求写入命令队列；gwlinkd 轮询取命令，
 # 用本机回环 HTTPS + admin token 调 wparse（容器内 0.0.0.0:19090，宿主只发布 127.0.0.1）。
 # **注意**：该段需要在支持 `[wparse_relay]` 的 gwlinkd 版本上才生效；旧版会忽略。
+# ── 网关控制台代理中继（中心管理面 → 本机 gateway-api）──
+# 中心控制台经本常驻访问网关管理面；维护授权码由调用方带来，本进程不持有管理凭据。
+[gateway_proxy]
+enabled = true
+
 [wparse_relay]
 enabled = {{{wparse_relay_enabled}}}
 upstream = "{{{wparse_relay_upstream}}}"

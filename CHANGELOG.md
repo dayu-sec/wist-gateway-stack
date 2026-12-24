@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.30.4-alpha] - 2026-12-24
+
+### 跟版：gateway 0.96.2-alpha + gateway-web 0.77.1-alpha
+
+- `GATEWAY_TAG` `v0.96.1-alpha` → **`v0.96.2-alpha`**：代理维护（维护员）开放调查授权与
+  处置授权单的签发 / 撤销（不再 403 `admin_role_required`）；维护码过期 / 撤销返回明确
+  `admin_credential_expired` / `admin_credential_revoked`，不再累计认证失败或被 429 覆盖。
+- `WEB_TAG` `v0.77.0-alpha` → **`v0.77.1-alpha`**：明确展示维护码已被撤销 / 过期 / 不认识，
+  中心托管模式引导到「资源管理」更新维护码；限流提示区分代理维护会话。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.30.3-alpha] - 2026-12-24
 
 ### 跟版：gateway-web 0.77.0-alpha

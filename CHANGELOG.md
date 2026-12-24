@@ -3,6 +3,15 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.30.3-alpha] - 2026-12-24
+
+### 跟版：gateway-web 0.77.0-alpha
+
+- `WEB_TAG` `v0.76.0-alpha` → **`v0.77.0-alpha`**；`GATEWAY_TAG` 保持 `v0.96.1-alpha`。
+- gateway-web 0.77.0：中心托管模式下不再本地保存/发送网关维护码（由中心平台托管代发），
+  401/403 提示引导联系管理员在「资源管理」更新；同时包含工作区已有的 Windows SysmonFlow / workSpec v2 改动。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.30.2-alpha] - 2026-12-23
 
 ### 修复

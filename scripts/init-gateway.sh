@@ -261,6 +261,22 @@ else
   note "已建 agent CA（签 agent 客户端证书；私钥与网关 CA 一起备份）：${AGENT_CA_CRT_FILE}"
 fi
 
+# ①c agent CA 的 CSR：gwlinkd 拿它向中心 CA-G 签一张中间 CA 证书（`agent-ca.center.pem`），
+#     形成 `中心 CA-G → 网关 agent CA → agent leaf` 链（暴露面灯塔 A 方案）。
+#     只生成一次（幂等），主体必须与既有 agent-ca 证书一致（存量 leaf 的 issuer DN 要对上）。
+AGENT_CA_CSR_FILE="$PUB/agent-ca.csr.pem"
+if [[ -f "$AGENT_CA_KEY_FILE" && -f "$AGENT_CA_CRT_FILE" && ! -f "$AGENT_CA_CSR_FILE" ]]; then
+  agent_subject="$(openssl x509 -in "$AGENT_CA_CRT_FILE" -noout -subject -nameopt RFC2253 2>/dev/null | sed 's/^subject=//')"
+  [[ -n "$agent_subject" ]] || agent_subject="CN=Wist Agent CA"
+  if openssl req -new -key "$AGENT_CA_KEY_FILE" -subj "/${agent_subject}" -out "$AGENT_CA_CSR_FILE" >/dev/null 2>&1; then
+    chmod 644 "$AGENT_CA_CSR_FILE"
+    note "已生成 agent CA CSR（gwlinkd 向中心签中间 CA 用）：${AGENT_CA_CSR_FILE}"
+  else
+    rm -f "$AGENT_CA_CSR_FILE"
+    echo "  [WARN] 生成 agent CA CSR 失败，跳过（旧行为：leaf 不带链）" >&2
+  fi
+fi
+
 # ② 网关叶证书（由 CA 签发；缺 / 与当前 CA 不对应 / SAN 缺域名 → 重签）
 #    域名**不是进来就要**：已有叶证书由当前 CA 签、又没指定要换成哪个域名时，本就无事可做。
 leaf_ok=0

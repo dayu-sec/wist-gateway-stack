@@ -51,6 +51,10 @@ victoria_metrics_url = "{{victoria_metrics_url}}"
 # 注：agent 侧仍用客户端证书校验网关（agent.trust_bundle_file = 网关 CA），两把 CA 各管一头。
 ca_cert_file = "identity/public/agent-ca.crt.pem"
 ca_key_file = "identity/private/agent-ca.key.pem"
+# 中心 CA-G 给本网关 agent CA 签的中间证书（由 gwlinkd 向中心签名后写入，宿主机文件）。
+# 存在时签发给 agent 的 certificate 会带上 `leaf + 中间 CA` 链（共享灯塔按中心 CA 验链）；
+# 未生成 / 旧栈缺失时退回只发 leaf。
+ca_chain_file = "identity/public/agent-ca.center.pem"
 bootstrap_ttl_seconds = 900
 credential_ttl_seconds = 2592000
 store_file = "state/wist-gateway-store.json"

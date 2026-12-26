@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.31.1-alpha] - 2026-12-26
+
+### 跟版：gateway-web 0.78.1-alpha
+
+- `WEB_TAG` `v0.78.0-alpha` → **`v0.78.1-alpha`**：修复中心托管控制台（`/gateways/<id>/console/`）
+  代理模式识别（默认 `console-config.js` 注入空对象不再阻断代理前缀推导，修复「Agent 总览」等页面 404）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.31.0-alpha] - 2026-12-26
 
 ### 新增

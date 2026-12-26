@@ -16,6 +16,20 @@ roll_compress = "gzip"
 [sink_group.sinks.expect]
 max = 1.0
 
+# 本地 JSONL 镜像：供本机 agentd 的通用 FileMetrics 来源读取。
+# 记录为 `__name__ / values / ts / instance` + 维度 label，agentd 原样透传。
+[[sink_group.sinks]]
+name = "monitor-jsonl"
+connect = "file_json_sink"
+tags = ["sink:json"]
+
+[sink_group.sinks.params]
+file = "monitor.jsonl"
+max_size = "100MB"
+max_rolls = 1
+roll_compress = "gzip"
+sync = true
+
 # 统计指标镜像到 VictoriaMetrics（endpoint 由 WPARSE_VM_ENDPOINT 环境变量注入）
 [[sink_group.sinks]]
 name = "vm_gateway"

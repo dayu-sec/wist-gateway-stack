@@ -13,46 +13,48 @@ dev_name = read(dev_name);
 dev_type = read(dev_type);
 log_type = read(log_type);
 log_desc = read(log_desc);
-// 帧里的 `metric.*` 一律用**路径读取**（`read(metric/xxx)`）：
-// WPL 不再给它们起 `metric_xxx` 别名（见 parse.wpl 的说明）。
-metric_name = read(metric/__name__);
-metric_agent = read(metric/agent);
-metric_instance = read(metric/instance);
-metric_kind = read(metric/kind);
-metric_target_ref = read(metric/target_ref);
-metric_resource_ref = read(metric/resource_ref);
-metric_unit = read(metric/unit);
+// 帧里的 `metric` 由 WPL 收成整对象（`obj@metric`），扁平字段从对象里取 key。
+// 注意 `get(key)` 在 key 缺失时会**原样返回整个对象**，所以接 `starts_with('')`：
+// 字符串标签原样保留，缺失（对象）变 ignore 被丢弃 —— 读不到就不写，不猜、不补默认。
+// 嵌套 `metric` 对象（VM 读）由文件尾部的 `* = read(metric)` 原样透传，新增 label 无需改这里。
+metric_name = pipe read(metric) | get(__name__) | starts_with('');
+metric_agent = pipe read(metric) | get(agent) | starts_with('');
+metric_instance = pipe read(metric) | get(instance) | starts_with('');
+metric_kind = pipe read(metric) | get(kind) | starts_with('');
+metric_target_ref = pipe read(metric) | get(target_ref) | starts_with('');
+metric_resource_ref = pipe read(metric) | get(resource_ref) | starts_with('');
+metric_unit = pipe read(metric) | get(unit) | starts_with('');
 // 序列 label：名字与 agentd 线上报文一字不差（`instance` / `mountpoint` / `disk_role` …）。
 // 读不到就不写 —— 不猜、不补默认。
-metric_disk_role = read(metric/disk_role);
-metric_mountpoint = read(metric/mountpoint);
-metric_fstype = read(metric/fstype);
-metric_device = read(metric/device);
+metric_disk_role = pipe read(metric) | get(disk_role) | starts_with('');
+metric_mountpoint = pipe read(metric) | get(mountpoint) | starts_with('');
+metric_fstype = pipe read(metric) | get(fstype) | starts_with('');
+metric_device = pipe read(metric) | get(device) | starts_with('');
 // 磁盘介质类型（`system_filesystem_info`）：ssd / hdd / unknown。
-metric_disk_kind = read(metric/disk_kind);
-metric_cpu = read(metric/cpu);
-metric_mode = read(metric/mode);
-metric_state = read(metric/state);
-metric_target_kind = read(metric/target_kind);
-metric_outcome = read(metric/outcome);
+metric_disk_kind = pipe read(metric) | get(disk_kind) | starts_with('');
+metric_cpu = pipe read(metric) | get(cpu) | starts_with('');
+metric_mode = pipe read(metric) | get(mode) | starts_with('');
+metric_state = pipe read(metric) | get(state) | starts_with('');
+metric_target_kind = pipe read(metric) | get(target_kind) | starts_with('');
+metric_outcome = pipe read(metric) | get(outcome) | starts_with('');
 // 主机身份（`system_host_info`）：主机名 / 主 IP / 系统 / 架构 / 内核。
 // 读不到就不写 —— 这些值不存在时不补空串。
-metric_host_name = read(metric/host_name);
-metric_host_ip = read(metric/host_ip);
-metric_os = read(metric/os);
-metric_arch = read(metric/arch);
-metric_kernel = read(metric/kernel);
+metric_host_name = pipe read(metric) | get(host_name) | starts_with('');
+metric_host_ip = pipe read(metric) | get(host_ip) | starts_with('');
+metric_os = pipe read(metric) | get(os) | starts_with('');
+metric_arch = pipe read(metric) | get(arch) | starts_with('');
+metric_kernel = pipe read(metric) | get(kernel) | starts_with('');
 // 选择类 label（`env` / `cluster` / `app` / `role` / `shard` / `tier` / `region` / `zone`）：
 // 由网关下发、**贴在全部序列**上（不是这条指标自己的属性）。读不到就不写 —— 不猜、不补默认。
 // 注意前缀：引擎自己会在顶层注入一个 `env`（部署环境），所以输出侧统一用 `metric_*` 区分。
-metric_env = read(metric/env);
-metric_cluster = read(metric/cluster);
-metric_app = read(metric/app);
-metric_role = read(metric/role);
-metric_shard = read(metric/shard);
-metric_tier = read(metric/tier);
-metric_region = read(metric/region);
-metric_zone = read(metric/zone);
+metric_env = pipe read(metric) | get(env) | starts_with('');
+metric_cluster = pipe read(metric) | get(cluster) | starts_with('');
+metric_app = pipe read(metric) | get(app) | starts_with('');
+metric_role = pipe read(metric) | get(role) | starts_with('');
+metric_shard = pipe read(metric) | get(shard) | starts_with('');
+metric_tier = pipe read(metric) | get(tier) | starts_with('');
+metric_region = pipe read(metric) | get(region) | starts_with('');
+metric_zone = pipe read(metric) | get(zone) | starts_with('');
 metric_values = read(values);
 metric_timestamps = read(timestamps);
 // VictoriaMetrics 的 `/api/v1/import`（jsonline）**只认** `metric` / `values` / `timestamps`，
@@ -60,6 +62,8 @@ metric_timestamps = read(timestamps);
 // 所以这里**同时**产出 VM 形状：文件/中心消费方继续用扁平字段，VM 走下面这三行。
 // 两套字段同源（都来自同一帧），没有额外解析成本。
 metric = object {
+    // 整对象透传：来源新增的 label 不再需要逐个别名单列举。
+    * = read(metric);
     __name__ = read(metric/__name__);
     agent = read(metric/agent);
     instance = read(metric/instance);

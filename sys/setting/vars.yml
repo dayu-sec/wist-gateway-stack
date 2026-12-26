@@ -294,6 +294,46 @@ system:
   - name: GWLINKD_UPGRADE_PROJECT_DIR
     value: ""
 
+  # ── 办公灯塔（wist-light；随本栈集成的 internal vantage）──
+  #    与共享互联网灯塔（wist-light-stack）同一套 ctrl 镜像，差异在 `vantage.kind = internal`：
+  #    · 只服务本客户 / 本栈；
+  #    · 向中心拉测试许可**复用本栈 gwlinkd 节点 mTLS 身份**（credential.json），出站拉取；
+  #    · agent mTLS 信任根与本栈网关一致（agent CA 签发的 agent 证书）。
+  #    中心不主动连灯塔；agentd 由调查命令拿到灯塔地址与取件号后向灯塔 claim。
+  #    探测记录的运维展示走 gateway-web 的「灯塔探测」页（经网关管理面代理），不再单独部署控制台。
+  - name: LIGHT_TAG
+    value: v0.1.0-alpha
+  # 灯塔 API：agentd 要在办公网内能连到它（mTLS 只接受本栈 agent CA 签发的 agent 证书）。
+  - name: LIGHT_API_BIND_IP
+    value: 0.0.0.0
+  - name: LIGHT_API_HOST_PORT
+    value: 19600
+  # 灯塔 vantage 类型：办公灯塔固定 internal（共享互联网灯塔是 internet，部署在 wist-light-stack）。
+  - name: LIGHT_VANTAGE_KIND
+    value: internal
+  # 灯塔 / vantage id：留空 = internal-<GWLINKD_GATEWAY_ID>（与中心登记时的缺省规则一致）。
+  - name: LIGHT_LIGHTHOUSE_ID
+    value: ''
+  # 本灯塔 agent mTLS 的租户 ID（必须与 agent 证书 URI SAN 的 tenant 段一致）。
+  # 留空 = 取 identity/gateway/public/wist-gateway-pub.toml 的 [agent].tenant_id。
+  - name: LIGHT_TENANT_ID
+    value: ''
+  # 对外报到地址（agentd 关联灯塔用的地址）：留空 = https://<WEB_DOMAIN>:<LIGHT_API_HOST_PORT>。
+  - name: LIGHT_PUBLIC_ENDPOINT
+    value: ''
+  # 向中心拉许可的中心网关面地址：留空 = 跟随 GWLINKD_CENTER_ENDPOINT（现场态 identity/gwlinkd/.env 优先）。
+  - name: LIGHT_CENTER_ENDPOINT
+    value: ''
+  # 单机部署：宿主 /etc/hosts 把中心域名指到 127.0.0.1，容器继承后会解成**容器自己**；
+  # 这里填中心域名（如 `center.dev.wist.lab`），compose 给它注入 `host-gateway` 映射。
+  # 多机部署（中心真实 DNS 可达）留空。
+  - name: LIGHT_CENTER_HOST
+    value: ''
+  - name: LIGHT_POLL_INTERVAL_SECONDS
+    value: '2'
+  - name: LIGHT_REGISTER_ON_START
+    value: 'true'
+
   # ── wist-harvest（云账号事实采集；**常驻服务**，开关不是安装期决定的）──
   #    一个云账号一个数据源；采集器**无任何入站端口**：只出网到云 API、出站到同栈 wparse。
   #    凭据读 `.wist/sec-value.yml`（与网关同一份；键名跟 HARVEST_VENDOR 走：腾讯云

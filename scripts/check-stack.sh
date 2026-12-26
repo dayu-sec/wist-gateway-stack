@@ -41,7 +41,7 @@ offline=0
 # ── 本地门禁（仅在 `--gate` 时追加；stackcheck 本体之后跑）────────────────
 # 判据为什么在 shell 而不在 stackcheck core：见 scripts/lib/local-gates.sh 顶部注释
 # （它们读的是容器启动时间 / 端口归属 / 密钥属组 / ops-prj 的地址形态这类**部署事实**）。
-export GATE_RENDER_FILES="configs/gateway/wist-gateway.toml configs/gwlinkd/gwlinkd.toml configs/web/nginx.conf identity/gwlinkd/gwlinkd-pub.toml"
+export GATE_RENDER_FILES="configs/gateway/wist-gateway.toml configs/gwlinkd/gwlinkd.toml configs/web/nginx.conf configs/light/wist-light-ctrl.toml identity/gwlinkd/gwlinkd-pub.toml"
 export GATE_EXTRA_GATES="gate_ops_prj_addr"
 # 本地门禁的 `--only <前缀>`（**只认空格形式**：stackcheck 本体不接受 `--only=`）：
 # 本地门禁读的是**部署事实**（容器启动时间 / 端口归属 / 目录状态），`flow localize`

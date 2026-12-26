@@ -99,7 +99,7 @@ EOF
 
 mkdir -p "${WORK}/data/in_dat"
 cat > "${WORK}/data/in_dat/gen.dat" <<'EOF'
-{"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":1} METRICS: {"metric":{"__name__":"system.filesystem.usage","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"percent","disk_role":"system","mountpoint":"/var","fstype":"xfs","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker"},"values":[95.0],"timestamps":[1760860800000]}
+{"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":1} METRICS: {"metric":{"__name__":"system.filesystem.usage","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"percent","disk_role":"system","mountpoint":"/var","fstype":"xfs","sink_group":"demo","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker"},"values":[95.0],"timestamps":[1760860800000]}
 {"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":2} METRICS: {"metric":{"__name__":"system.load_average.1m","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"1"},"values":[0.25],"timestamps":[1760860800000]}
 {"schema":"agent_uplink","agent":"agent-001","ts":"2026-10-19T08:00:00Z","seq":3} METRICS: {"metric":{"__name__":"agent_memory_bytes","agent":"agent-001","instance":"host-1:host","kind":"host_metrics","target_ref":"host-1:host","resource_ref":"host-1","unit":"bytes","disk_role":"data","mountpoint":"/data","fstype":"ext4","device":"/dev/sdb1","disk_kind":"ssd","cpu":"cpu0","mode":"rw","state":"up","target_kind":"disk","outcome":"succeeded","op":"read","backend":"client backend","wait_type":"Lock","table":"public.orders","slot":"replica_a","group":"g1","topic":"orders","user":"wist-probe","replica":"mysql-0","pid":"4242","host_name":"web-01","host_ip":"10.0.0.5","os":"linux","arch":"x86_64","kernel":"6.8.0","env":"prod","cluster":"kafka-prod","app":"kafka","role":"broker","shard":"3","tier":"hot","region":"cn-north","zone":"az-1"},"values":[1048576],"timestamps":[1760860800000]}
 EOF
@@ -143,6 +143,7 @@ has '"disk_role": "system"' "${fs_metric}" "序列 label disk_role 进 metric"
 has '"env": "prod"' "${fs_metric}" "选择类 label env 进 metric"
 has '"cluster": "kafka-prod"' "${fs_metric}" "选择类 label cluster 进 metric"
 has '"app": "kafka"' "${fs_metric}" "选择类 label app 进 metric"
+has '"sink_group": "demo"' "${fs_metric}" "未知来源 label（sink_group）也能进 metric"
 has '"role": "broker"' "${fs_metric}" "选择类 label role 进 metric"
 hasnt '"env"' "${load_metric}" "未配选择层时不写空 env"
 hasnt '"cluster"' "${load_metric}" "未配选择层时不写空 cluster"
@@ -152,6 +153,7 @@ hasnt '"app"' "${load_metric}" "未配选择层时不写空 app"
 #      少一个 = WPL/OML 少搬了一个维度（`mount`→`mountpoint` 就这么静默丢过）；
 #      多一个 = OML 凭空造了 agentd 没发的键。两种都不允许。
 #      另查扁平 `metric_<k>` 与嵌套 `metric.<k>` 同集同值（中心侧读扁平、VM 读嵌套）。
+#      来源新增的未知 label 只要求进嵌套 `metric`（VM）；扁平字段是既有消费方的契约。
 #      `tenant_id` 不在此列 —— 它由网关全局 tag 注入，见 4)。
 if ! python3 - "${WORK}/data/in_dat/gen.dat" "${OUT}" <<'PY'
 import json

@@ -489,6 +489,42 @@ services:
     depends_on:
       - gateway
 
+  # ── 办公灯塔（wist-light；随本栈集成的 internal vantage）──
+  # 只出站向中心拉测试许可（复用本栈 gwlinkd 节点 mTLS 身份，投影在 identity/light）；
+  # 入站只服务 agentd 的认领（mTLS，信任锚 = 本栈 agent CA），不需要其它服务配合。
+  # 账本用内存（不设 PG）：测试许可短期有效，重启后由中心队列在 TTL 内重拉即可。
+  wist-light-ctrl:
+    container_name: wist-gateway-stack-light-ctrl
+    logging: *default-logging
+    image: ${WIST_SPC}/wist-light-ctrl:${LIGHT_TAG}
+    # 与 gateway/wparse 同一运行身份（容器 gid 999）：identity/light 的只读挂载按该 gid 对齐。
+    user: "999:999"
+    restart: unless-stopped
+    environment:
+      WIST_LIGHT_CONFIG: /etc/wist-light/wist-light-ctrl.toml
+      # 镜像里默认指向 /etc/wist-light/sec-value.yml；本栈配置无 ${SEC_*} 占位，但仍需该变量指向存在的文件。
+      WIST_LIGHT_SEC_FILE: /secrets/sec-value.yml
+      TZ: ":/etc/tz-runtime/localtime"
+    volumes:
+      - ./configs/light:/etc/wist-light:ro
+      - ./identity/light:/etc/wist-light-identity:ro
+      # 密钥文件（只读）：给 WIST_LIGHT_SEC_FILE 一个存在的文件（本服务配置不用 ${SEC_*}）。
+      - ./.wist:/secrets:ro
+      - ${TZ_RUNTIME_DIR}:/etc/tz-runtime:ro
+    ports:
+      # agentd 要在办公网内能连到灯塔 API（mTLS）；宿主端口与绑定见 sys/setting/vars.yml。
+      - "${LIGHT_API_BIND_IP}:${LIGHT_API_HOST_PORT}:19500"
+    extra_hosts:
+      # 单机部署：宿主 /etc/hosts 把中心域名指到 127.0.0.1，容器继承后会解成容器自己；
+      # 改指 host-gateway（与 wparse 的 CENTER_API_DOMAIN 同口径）。多机部署留空=none。
+      - "${LIGHT_CENTER_HOST:-center.invalid}:host-gateway"
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:19501/livez"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
 volumes:
   metrics_data:
     driver: local

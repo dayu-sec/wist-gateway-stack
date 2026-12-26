@@ -155,3 +155,10 @@ work_dir = "/data-plane"
 # 网关启动前需在 `.wist/sec-value.yml` 里给出 `open_data_token`（或改用自己的密钥）。
 # [open_data]
 # api_token = "${SEC_OPEN_DATA_TOKEN}"
+
+# 办公灯塔（wist-light-ctrl）只读运维面：随本栈集成的 internal vantage。
+# 它的明文内部监听（19501）只在 compose 内网，不发布宿主端口；浏览器经网关管理面
+# `GET /api/v1/admin/light/probe-records` 读取，这里给出出站目标。
+# 出站鉴权复用同一份 `SEC_ADMIN_TOKEN`（与 `wist-light-ctrl.toml` 的 `admin_token` 同源）。
+[light]
+probe_records_url = "http://wist-light-ctrl:19501"

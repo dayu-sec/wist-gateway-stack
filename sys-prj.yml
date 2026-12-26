@@ -89,7 +89,9 @@ protect:
 #               `knowledge-signing.pub.pem`、`wist-gateway-pub.toml`（对外域名 / 归属）；
 #   data-plane/ —— `data-plane-tls.{crt,key}.pem`（数据面 9443 独立服务端叶；SAN 只含 wparse；私钥只挂进 wparse）；
 #   wparse-admin/ —— `wparse-admin-tls.{crt,key}.pem`（wparse 管理面 19090 独立服务端叶；私钥只挂进 wparse）；
-#   web/     —— `web-ca.*` / `web-tls.*`（前端站点证书）。
+#   web/     —— `web-ca.*` / `web-tls.*`（前端站点证书）；
+#   light/   —— 办公灯塔（wist-light）的服务端叶（网关 CA 签）与投影：agent CA / 网关 CA /
+#               中心信任锚 / gwlinkd 节点身份（由 `scripts/init-light.sh` 幂等生成/投影）。
 #
 # **为什么含私钥**：身份是「证书 + 私钥」一对，**只留公开半不自足** —— 丢了私钥就签不出新的叶/客户端证书
 # （= 换锚、全队 agent 重装），契约等于冻结/作废。故整目录进 contract，让 `contract export` 出来的
@@ -125,6 +127,7 @@ backup:
   - configs/gwlinkd/gwlinkd.toml
   - configs/gwlinkd/gwlinkd.value.json
   - configs/harvest
+  - configs/light
   - configs/runtime
   - configs/web
   # 栈根现场密钥文件：admin token（`scripts/init-gateway.sh` 生成，**唯一一份、不可推导**）。

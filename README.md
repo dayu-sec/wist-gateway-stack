@@ -38,10 +38,21 @@
 | `web` | 前端入口（nginx：TLS + 静态 + `/api` 反代） | `${WEB_PORT}:443`（HTTPS） | `dy-sec.tencentcloudcr.com/cloud/wist-gateway-web` |
 | `wparse` | 数据平台 ELT 引擎 | `${WPARSE_PORT}:9000`（数据面明文过渡入口）<br>`${WPARSE_TLS_PORT}:9443`（数据面 TLS + mTLS 入口）<br>`${WPARSE_SYSLOG_TCP_PORT}:1514/tcp`（syslog TCP 采集）<br>`${WPARSE_SYSLOG_UDP_PORT}:1514/udp`（syslog UDP 采集）<br>`127.0.0.1:${WPARSE_ADMIN_PORT}:19090`（本机管理面） | 上游 `ghcr.io/wp-labs/warp-parse`（变量 `WARP_SPC` + `WPARSE_TAG`） |
 | `victoria-metrics` | 指标存储 | `127.0.0.1:${VM_PORT}:8428`（仅本机） | `victoriametrics/victoria-metrics` |
+| `wist-light-ctrl` | 办公灯塔控制面（internal vantage）：向中心拉测试许可 + agent mTLS 认领 | `${LIGHT_API_BIND_IP}:${LIGHT_API_HOST_PORT}:19500` | `wist-light-ctrl`（变量 `LIGHT_TAG`） |
 
 > **镜像两处源**：两个发布流水线都双推 —— `ghcr.io/dayu-sec/*`（境外）与 `dy-sec.tencentcloudcr.com/cloud/*`（腾讯云 TCR，国内快）。compose 里的镜像源与 tag 都是变量：改**产品默认**改 `sys/setting/vars.yml`（默认 TCR），改**本环境用什么**改 `values/value.yml`（推荐，一条命令生效，见「变量与本地化」）。
 >
 > **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.43.0-alpha`），升级时**连同 `sys/data-plane/` 一起升**。
+>
+> **办公灯塔（`wist-light-ctrl`）**：随本栈集成的 `internal` vantage（与 `wist-light-stack`
+> 的共享互联网灯塔同镜像，差异在 `LIGHT_VANTAGE_KIND=internal`）。控制台已并入 gateway-web 的「灯塔探测」页：
+> 探测记录由网关管理面 `GET /api/v1/admin/light/probe-records` 代理到镜像内 ctrl 的明文只读面（19501，不发布宿主端口），
+> 与其它管理面同一套鉴权（`admin_token`）。它只**出站**向中心拉测试许可（复用本栈
+> gwlinkd 节点身份：`identity/light/center-credential.json` 由 `scripts/init-light.sh` 从
+> `identity/gwlinkd/credential.json` 投影），入站只服务 agentd 的 mTLS 认领（信任锚 = 本栈 `agent-ca.crt.pem`，
+> 服务端叶由网关 CA 签发，agentd 信任根与网关一致）。配置与身份渲染/投影在 `localize` 的 ①d 完成；
+> `identity/gwlinkd/credential.json` 需 gwlinkd 写成「身份目录属组可读（0640）」（否则部署账号读不到、无法投影，
+> localize 会告警但不停栈，灯塔进程会重试到投影就绪）。
 >
 > **挂载约定**（镜像里 `/data` 属非 root 用户 `wparse`(uid 999)）：`sys/data-plane/` 是**只读种子**，
 > 启动时由镜像内的 `wpadm init --work-root /data --seed /seed`（warp-parse ≥ `0.43.0-alpha`）初始化可写工作根 `${WPARSE_RUN_WORK} → /data`：
@@ -155,6 +166,7 @@ wist-gateway-stack/
       web/nginx.conf.tpl    # 前端站点配置模板（localize 渲染出 configs/web/nginx.conf，注入 WEB_DOMAIN）
       gateway/wist-gateway.toml.tpl   # 网关配置模板（gx.tpl 渲染出 configs/gateway/wist-gateway.toml）
       gwlinkd/gwlinkd.toml.tpl        # gwlinkd（宿主侧常驻）配置模板（渲染出 configs/gwlinkd/gwlinkd.toml）
+      light/wist-light-ctrl.toml.tpl  # 办公灯塔 ctrl 配置模板（渲染出 configs/light/wist-light-ctrl.toml）
     data-plane/               # wparse 工程（只读种子）：配置的唯一源（conf/connectors/models/topology + wparse.local.toml）
       conf/ connectors/ topology/ models/
       wparse.local.toml       # 站点本地覆盖层（admin_api）；在 conf/ 外，project_remote 不替换
@@ -199,7 +211,7 @@ wist-gateway-stack/
 | gx | **≥ 0.14**（`localize` 阶段流程；缺失时 `localize` 只写 `.env`，权限 `--apply` 也不会执行） | `gx -V` |
 | 执行账号 | 普通账号 + **已加入 `docker` 组**（等价于本机高权限，按安全要求评估）；部署目录由它拥有 | `id -nG`（输出里应含 `docker`） |
 | 容器组 | 部署账号**已在容器 gid（`999`）组里** —— `gops sys perms --apply` 只 `chmod`/`chgrp`、不改属主、不提权，不在组里会整片挂载一起报 `Operation not permitted`（见「权限与运行身份」） | `id -G`（输出里应含 `999`）；或 `./scripts/check-stack.sh --only prereq`（`prereq.container_gid`） |
-| 端口 | 宿主 `443`（网关，agentd 直连）、`8443`（页面）、`9000`（数据面明文过渡）、`9443`（数据面 TLS + mTLS）、`1514/tcp` + `1514/udp`（syslog 采集）、`127.0.0.1:18429`（指标，仅本机） | 见 `sys/setting/vars.yml` |
+| 端口 | 宿主 `443`（网关，agentd 直连）、`8443`（页面）、`9000`（数据面明文过渡）、`9443`（数据面 TLS + mTLS）、`1514/tcp` + `1514/udp`（syslog 采集）、`127.0.0.1:18429`（指标，仅本机）、`19600`（办公灯塔 API，agentd 关联）、`127.0.0.1:19643`（办公灯塔控制台，仅本机） | 见 `sys/setting/vars.yml` |
 
 > 为什么必须 Compose V2：`gops run` 固定发 `docker compose …`，**没有 v1 回退**。缺插件时报的是
 > `unknown shorthand flag: 'f' in -f`（docker 认不出 `compose`，就继续把后面的 `-f` 当自己的全局选项），

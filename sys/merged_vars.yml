@@ -101,6 +101,28 @@ system:
   value: /usr/local/bin/gx
 - name: GWLINKD_UPGRADE_PROJECT_DIR
   value: ''
+- name: LIGHT_TAG
+  value: v0.1.0-alpha
+- name: LIGHT_API_BIND_IP
+  value: 0.0.0.0
+- name: LIGHT_API_HOST_PORT
+  value: 19600
+- name: LIGHT_VANTAGE_KIND
+  value: internal
+- name: LIGHT_LIGHTHOUSE_ID
+  value: ''
+- name: LIGHT_TENANT_ID
+  value: ''
+- name: LIGHT_PUBLIC_ENDPOINT
+  value: ''
+- name: LIGHT_CENTER_ENDPOINT
+  value: ''
+- name: LIGHT_CENTER_HOST
+  value: ''
+- name: LIGHT_POLL_INTERVAL_SECONDS
+  value: '2'
+- name: LIGHT_REGISTER_ON_START
+  value: 'true'
 - name: HARVEST_TAG
   value: v0.12.1-alpha
 - name: HARVEST_CONFIG_DIR

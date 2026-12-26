@@ -15,6 +15,7 @@ render_pairs:
   - { code: render.freshness.gwlinkd, rendered: configs/gwlinkd/gwlinkd.toml, source: configs/gwlinkd/gwlinkd.value.json }
   - { code: render.freshness.gateway, rendered: configs/gateway/wist-gateway.toml, source: configs/gateway/wist-gateway.value.json }
   - { code: render.freshness.web, rendered: configs/web/nginx.conf, source: configs/web/nginx.value.json }
+  - { code: render.freshness.light, rendered: configs/light/wist-light-ctrl.toml, source: configs/light/wist-light-ctrl.value.json }
 
 placeholder_files:
   - configs/gwlinkd/gwlinkd.toml
@@ -22,6 +23,7 @@ placeholder_files:
   - configs/gateway/wist-gateway.toml
   - configs/gateway/wist-gateway.value.json
   - configs/web/nginx.conf
+  - configs/light/wist-light-ctrl.toml
   # 接口层（现场态）：对外基址 / 客户归属 —— 现场没填过就是模板占位值。
   - identity/gateway/public/wist-gateway-pub.toml
 
@@ -62,6 +64,7 @@ faces:
   - { label: wparse, port: WPARSE_PORT }
   - { label: wparse-tls, port: WPARSE_TLS_PORT }
   - { label: wparse-admin, port: WPARSE_ADMIN_PORT }
+  - { label: 办公灯塔 API, bind: LIGHT_API_BIND_IP, port: LIGHT_API_HOST_PORT }
 
 # ── 对外域名 ──────────────────────────────────────────────────────────────
 # `san: true`（默认）= 必须进**网关**叶证书；本栈只在证书里放 WEB_DOMAIN。

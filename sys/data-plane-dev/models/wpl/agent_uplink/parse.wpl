@@ -12,12 +12,11 @@ package agent_uplink {
                 digit@seq,
             ),
             symbol(METRICS:),
-            // 这里只声明**数组**。`json(...)` 是原生反序列化：标量与嵌套字段（`metric/*`）
-            // 自动就位，OML 用 `read(metric/xxx)` 按路径取；但 `values` / `timestamps` 这类
-            // 数组不会被自动绑定，必须显式列在这里。
-            // 不逐字段列那 24 个标量：同一份字段集在 WPL 和 OML 各维护一遭，
-            // 正是 `mount`→`mountpoint` 那次静默漂移的来源。
+            // `obj@metric`：整对象捕获，未知 label（如 wparse 的 sink_group）才不会被
+            // 展平时丢弃；OML 既可按路径读已知字段，也可用对象展开原样透传。
+            // `values` / `timestamps` 这类数组不会被自动绑定，必须显式列出。
             json(
+                obj@metric,
                 array@values,
                 array@timestamps,
             )

@@ -57,6 +57,17 @@ mod operators {
       dst  : "./configs/gwlinkd/gwlinkd.toml",
       file : "./configs/gwlinkd/gwlinkd.value.json"
     );
+    // ①d 办公灯塔（wist-light，集成在本栈的 internal vantage）：备料身份与渲染值 → 渲染 ctrl 配置。
+    //     · identity/light/：服务端叶由网关 CA 签（agentd 用网关 CA 验灯塔）；agent CA /
+    //       网关 CA 投影为信任锚；gwlinkd 节点身份投影给 [center] 拉许可。
+    //     · 必须在 ①''（pub）与 ①c''（gwlinkd 现场态）之后：tenant / gateway_id / 中心地址从它们取。
+    //     · 控制台已并入 gateway-web（「灯塔探测」页经网关管理面代理），不再单独部署 wist-light-web。
+    gx.cmd ( "./scripts/init-light.sh" );
+    gx.tpl (
+      tpl  : "./sys/configs/light/wist-light-ctrl.toml.tpl",
+      dst  : "./configs/light/wist-light-ctrl.toml",
+      file : "./configs/light/wist-light-ctrl.value.json"
+    );
     // ② 前端站点 TLS 证书（页面自己的）：web CA + 由它签的叶。
     //     **不再用 `test -f … ||` 挡住** —— 幂等由脚本自己判（缺 / 换了域名 / 与当前 CA 不对应才重签）；
     //     如果这里短路，改了 WEB_DOMAIN 就永远不会重签（叶的 SAN 里没有新域名，浏览器报域名不匹配）。

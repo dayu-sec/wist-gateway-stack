@@ -3,6 +3,22 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.32.0-alpha] - 2026-12-27
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.97.0-alpha` → **`v0.98.0-alpha`**：agent 证书链支持中心签发的中间 CA
+  （`[agent].ca_chain_file`）；`weak-password-dictionary:poll` 响应透传字典制品版本。
+- `LIGHT_TAG` `v0.2.0-alpha` → **`v0.3.0-alpha`**：支持以中心网关客户端 CA 作为唯一信任锚
+  （A 方案），从中间 CA 读取 `gateway_id` 校验身份；测试许可新增 `gateway_id` 字段。
+
+### 新增
+
+- `scripts/init-gateway.sh` 为网关 agent CA 生成 CSR（`identity/gateway/public/agent-ca.csr.pem`），
+  供 gwlinkd（≥ `0.33.0-alpha`）向中心签发中间 CA；网关配置模板新增
+  `[agent].ca_chain_file = "identity/public/agent-ca.center.pem"`。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.31.1-alpha] - 2026-12-26
 
 ### 跟版：gateway-web 0.78.1-alpha

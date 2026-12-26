@@ -6,7 +6,7 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.97.0-alpha
+  value: v0.98.0-alpha
 - name: WEB_TAG
   value: v0.78.1-alpha
 - name: VM_TAG
@@ -102,7 +102,7 @@ system:
 - name: GWLINKD_UPGRADE_PROJECT_DIR
   value: ''
 - name: LIGHT_TAG
-  value: v0.2.0-alpha
+  value: v0.3.0-alpha
 - name: LIGHT_API_BIND_IP
   value: 0.0.0.0
 - name: LIGHT_API_HOST_PORT

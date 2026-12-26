@@ -3,6 +3,28 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.31.0-alpha] - 2026-12-26
+
+### 新增
+
+- **集成办公灯塔（`wist-light-ctrl`，internal vantage）**：新增 `wist-light-ctrl` 服务、
+  `scripts/init-light.sh` 与 `sys/configs/light/` 模板，随 `localize` 幂等投影 mTLS 身份；
+  网关配置模板固定 `[light].probe_records_url = "http://wist-light-ctrl:19501"`，探测记录经
+  网关管理面 `GET /api/v1/admin/light/probe-records` 代理给「灯塔探测」页。
+  新增 `LIGHT_*` 变量（`LIGHT_TAG` / `LIGHT_API_BIND_IP` / `LIGHT_API_HOST_PORT` / `LIGHT_VANTAGE_KIND` /
+  `LIGHT_LIGHTHOUSE_ID` / `LIGHT_TENANT_ID` / `LIGHT_PUBLIC_ENDPOINT` / `LIGHT_CENTER_ENDPOINT` /
+  `LIGHT_CENTER_HOST` / `LIGHT_POLL_INTERVAL_SECONDS` / `LIGHT_REGISTER_ON_START`）。
+- **数据面指标帧整对象透传**：WPL 改用 `obj@metric` 捕获整个 metric 对象，OML 以
+  `pipe read(metric) | get(key) | starts_with('')` 读取标签并用 `* = read(metric)` 原样透传未知
+  label（如 `sink_group`）；`monitor.toml` 新增本地 JSONL 镜像 `monitor-jsonl` 供 agentd 的
+  通用 FileMetrics 来源读取。
+- 跟版组件：
+  - `GATEWAY_TAG` `v0.96.2-alpha` → **`v0.97.0-alpha`**：暴露面等级管理面设置、弱口令字典端点、
+    办公灯塔探测记录代理、调查命令透传灯塔通道字段；
+  - `WEB_TAG` `v0.77.1-alpha` → **`v0.78.0-alpha`**：暴露面等级卡片、弱口令题面、灯塔探测与发现快照页面；
+  - `LIGHT_TAG` → **`v0.2.0-alpha`**：灯塔出站向中心拉许可、发现端口认领与路径绑定验证。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.30.4-alpha] - 2026-12-24
 
 ### 跟版：gateway 0.96.2-alpha + gateway-web 0.77.1-alpha

@@ -3,6 +3,19 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.5-alpha] - 2026-12-28
+
+### 跟版
+
+- `LIGHT_TAG` `v0.4.0-alpha` → **`v0.5.0-alpha`**：灯塔侧网段 `[vantage].network` 上报与校验。
+- `GATEWAY_TAG` `v0.99.1-alpha` → **`v0.100.0-alpha`**：白名单透传并校验 lighthouse 网段 CIDR。
+
+### 新增
+
+- 办公灯塔配置模板新增可选 `[vantage].network`；`scripts/init-light.sh` 优先取
+  `LIGHT_NETWORK_CIDR`，留空时从宿主默认路由网卡探测 IPv4 CIDR（不从容器网卡猜测），
+  非法 CIDR 在 localize 阶段直接报错退出；补 `dev/tests/light-config.test.sh` 用例。
+
 ## [0.33.4-alpha] - 2026-12-27
 
 ### 跟版

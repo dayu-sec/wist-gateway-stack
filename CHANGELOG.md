@@ -3,6 +3,12 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.2-alpha] - 2026-12-27
+
+### 跟版
+
+- `WEB_TAG` `v0.79.0-alpha` → **`v0.80.0-alpha`**：调查证据表结论先行、状态与证据备注可读性整理。
+
 ## [0.33.1-alpha] - 2026-12-27
 
 ### 修复

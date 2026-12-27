@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 变更
+
+- 精简办公灯塔配置：删除 `LIGHT_VANTAGE_KIND` / `LIGHT_LIGHTHOUSE_ID` / `LIGHT_TENANT_ID` /
+  `LIGHT_PUBLIC_ENDPOINT` / `LIGHT_CENTER_ENDPOINT` / `LIGHT_POLL_INTERVAL_SECONDS` /
+  `LIGHT_REGISTER_ON_START`；`scripts/init-light.sh` 固定推导 kind / lighthouse_id / tenant /
+  public endpoint / center endpoint，并修复 IP `WEB_DOMAIN` 时主 SAN 写成 DNS 的问题。
+- `scripts/init-light.sh` 增加中心 CA-G 根投影：`identity/gwlinkd/gateway-client-ca.pem`（「证书下发」落盘）
+  → `identity/light/gateway-client-ca.pem`（源缺失时保留旧投影）。
+
 ## [0.32.0-alpha] - 2026-12-27
 
 ### 跟版

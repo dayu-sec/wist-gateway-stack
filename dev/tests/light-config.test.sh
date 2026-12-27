@@ -45,6 +45,7 @@ mk_stack() { # $1=目录
   openssl req -x509 -new -key "${root}/identity/gateway/private/agent-ca.key.pem" -sha384 -days 3650 \
     -subj "/CN=Test Agent CA" -out "${root}/identity/gateway/public/agent-ca.crt.pem" >/dev/null 2>&1
   cp "${ca_crt}" "${root}/identity/gwlinkd/control-center.pem"
+  printf 'center-ca-g-root\n' > "${root}/identity/gwlinkd/gateway-client-ca.pem"
   printf '{"bundle":{"certificate":"pem"},"private_key_pem":"key"}\n' \
     > "${root}/identity/gwlinkd/credential.json"
   cat > "${root}/identity/gwlinkd/.env" <<'ENV'
@@ -106,7 +107,7 @@ openssl verify -CAfile "${root}/identity/gateway/public/gateway-ca.crt.pem" \
 text="$(openssl x509 -in "${root}/identity/light/server.crt.pem" -noout -text 2>/dev/null)"
 case "${text}" in *"DNS:gw.example.com"*) ;; *) no "SAN 缺站点域名" ;; esac
 case "${text}" in *"IP Address:127.0.0.1"*) ;; *) no "SAN 缺 127.0.0.1" ;; esac
-for f in tenant-agent-ca.pem server-ca.pem control-center.pem center-credential.json; do
+for f in tenant-agent-ca.pem server-ca.pem control-center.pem gateway-client-ca.pem center-credential.json; do
   [[ -f "${root}/identity/light/${f}" ]] || no "缺投影文件 identity/light/${f}"
 done
 ok "叶证书与投影齐备"

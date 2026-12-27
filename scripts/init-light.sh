@@ -7,6 +7,7 @@
 #   identity/light/tenant-agent-ca.pem               本栈 agent CA（agent 客户端证书信任锚）
 #   identity/light/server-ca.pem                     网关 CA（上报给中心；agentd 用它验灯塔服务端）
 #   identity/light/control-center.pem                中心信任锚（有则投影；自签中心需要）
+#   identity/light/gateway-client-ca.pem            中心 CA-G 根（证书下发落 identity/gwlinkd 后投影；A 方案灯塔信任锚）
 #   identity/light/center-credential.json            gwlinkd 节点身份投影（向中心拉许可复用）
 #   configs/light/wist-light-ctrl.value.json         gx.tpl 渲染值
 #
@@ -376,6 +377,19 @@ CA_SRC="${GWLINKD_DIR}/control-center.pem"
 CA_DST="${IDENTITY}/control-center.pem"
 if project_optional "${CA_SRC}" "${CA_DST}" align_public; then
   center_ca_projected=true
+fi
+# 中心 CA-G 根：「证书下发」由 gwlinkd 落到 identity/gwlinkd/gateway-client-ca.pem（已存在则投影）。
+# 源缺失时不删旧投影：它可能是人工投放的（与 control-center 的「源缺失清旧」不同）。
+CA_G_SRC="${GWLINKD_DIR}/gateway-client-ca.pem"
+CA_G_DST="${IDENTITY}/gateway-client-ca.pem"
+if [ -f "${CA_G_SRC}" ] && grep -q . "${CA_G_SRC}"; then
+  if [ -f "${CA_G_DST}" ] && cmp -s "${CA_G_SRC}" "${CA_G_DST}"; then
+    align_public "${CA_G_DST}"
+  else
+    cp -f "${CA_G_SRC}" "${CA_G_DST}"
+    align_public "${CA_G_DST}"
+    note "已投影：${CA_G_DST} <- ${CA_G_SRC}"
+  fi
 fi
 
 CENTER_ENABLED=false

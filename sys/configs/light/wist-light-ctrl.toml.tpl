@@ -22,6 +22,10 @@ admin_token = "${SEC_ADMIN_TOKEN}"
 [vantage]
 id = "{{vantage_id}}"
 kind = "{{vantage_kind}}"
+{{#if light_network_set}}
+# 灯塔侧网段（宿主默认路由网卡初值；现场可用 LIGHT_NETWORK_CIDR 覆盖）：用于报告明确「与哪个网络之间」。
+network = "{{light_network}}"
+{{/if}}
 
 [probe]
 connect_timeout_ms = 2000

@@ -95,6 +95,36 @@ case "${LIGHTHOUSE_ID}" in
     ;;
 esac
 
+# 灯塔侧网段（可选）：现场 `LIGHT_NETWORK_CIDR` 优先；否则从**宿主**默认路由网卡取 IPv4 CIDR 初值。
+# 不能在容器内自动猜（容器看到的是 docker bridge）；取不到就留空（不渲染 [vantage].network）。
+normalize_cidr() {
+  local raw="$1"
+  python3 - "${raw}" <<'PY'
+import ipaddress, sys
+try:
+    print(ipaddress.ip_interface(sys.argv[1]).network)
+except Exception:
+    sys.exit(1)
+PY
+}
+resolve_network_cidr() {
+  local raw="${LIGHT_NETWORK_CIDR:-}" iface=""
+  if [ -z "${raw}" ]; then
+    iface="$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "dev") { print $(i + 1); exit }}' || true)"
+    if [ -n "${iface}" ]; then
+      raw="$(ip -4 addr show dev "${iface}" 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "inet") { print $(i + 1); exit }}' || true)"
+    fi
+  fi
+  [ -n "${raw}" ] || return 0
+  normalize_cidr "${raw}"
+}
+REQUESTED_NETWORK_CIDR="${LIGHT_NETWORK_CIDR:-}"
+if ! LIGHT_NETWORK_CIDR="$(resolve_network_cidr)"; then
+  die "LIGHT_NETWORK_CIDR 不是合法 CIDR：'${REQUESTED_NETWORK_CIDR:-（宿主默认路由自动探测）}'"
+fi
+LIGHT_NETWORK_CIDR_SET=false
+[ -n "${LIGHT_NETWORK_CIDR}" ] && LIGHT_NETWORK_CIDR_SET=true
+
 # 租户 ID：取网关归属（[agent].tenant_id）。
 # 它**必须**等于本栈网关签发的 agent 证书 URI SAN 的 tenant 段（agent 注册时由网关填）。
 TENANT_ID=""
@@ -408,6 +438,7 @@ CENTER_PUBLIC_CA_SET=false
 mkdir -p "${CONFIG_DIR}"
 python3 - "${VALUE_JSON}" \
   "${PUBLIC_ENDPOINT}" "${LIGHTHOUSE_ID}" "${VANTAGE_KIND}" \
+  "${LIGHT_NETWORK_CIDR}" "${LIGHT_NETWORK_CIDR_SET}" \
   "${IDENTITY_ENABLED}" "${TENANT_ID}" \
   "${CENTER_ENABLED}" "${CENTER_ENDPOINT}" "${center_ca_projected}" \
   "${POLL_INTERVAL}" "${REGISTER_ON_START}" "${CENTER_PUBLIC_CA_SET}" <<'PY'
@@ -418,6 +449,8 @@ path = sys.argv[1]
     public_endpoint,
     lighthouse_id,
     vantage_kind,
+    light_network,
+    light_network_set,
     identity_enabled,
     tenant_id,
     center_enabled,
@@ -426,12 +459,14 @@ path = sys.argv[1]
     poll_interval,
     register_on_start,
     center_public_ca_set,
-) = sys.argv[2:13]
+) = sys.argv[2:15]
 
 value = {
     "public_base_url": public_endpoint,
     "vantage_id": lighthouse_id,
     "vantage_kind": vantage_kind,
+    "light_network": light_network,
+    "light_network_set": light_network_set == "true",
     "identity_enabled": identity_enabled == "true",
     "tenant_id": tenant_id,
     "center_enabled": center_enabled == "true",

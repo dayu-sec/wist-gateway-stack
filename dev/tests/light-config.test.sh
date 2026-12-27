@@ -100,6 +100,25 @@ json="${root}/configs/light/wist-light-ctrl.value.json"
   || no "有网关 CA 时 center_public_ca_set 应为 true"
 ok "渲染值正确"
 
+echo "①b 灯塔侧网段：现场值优先并规范化成网络 CIDR"
+nroot="${TMP}/network"
+mk_stack "${nroot}"
+run_init "${nroot}" LIGHT_NETWORK_CIDR=10.168.0.193/24 || no "带 LIGHT_NETWORK_CIDR 时 init-light.sh 失败"
+njson="${nroot}/configs/light/wist-light-ctrl.value.json"
+[[ "$(jget "${njson}" light_network)" == '"10.168.0.0/24"' ]] \
+  || no "light_network 应规范化为 10.168.0.0/24：$(jget "${njson}" light_network)"
+[[ "$(jget "${njson}" light_network_set)" == 'true' ]] || no "light_network_set 应为 true"
+ok "网段渲染值正确"
+
+# 非法网段要在 localize 阶段就失败，不让容器带着坏配置反复重启。
+nbad="${TMP}/network-bad"
+mk_stack "${nbad}"
+if run_init "${nbad}" LIGHT_NETWORK_CIDR=not-a-cidr; then
+  no "非法 LIGHT_NETWORK_CIDR 应在 localize 失败"
+else
+  ok "非法网段 localize 拒绝"
+fi
+
 [[ -f "${root}/identity/light/server.crt.pem" && -f "${root}/identity/light/server.key.pem" ]] \
   || no "没有生成灯塔服务端证书"
 openssl verify -CAfile "${root}/identity/gateway/public/gateway-ca.crt.pem" \

@@ -217,6 +217,23 @@ if [[ -z "$domain" && -f "$TLS_CRT" ]]; then
   fi
 fi
 
+# 自签 CA：CSR + `x509 -req -signkey -extfile`（不用 `req -x509 -addext`：
+# OpenSSL 1.1.1 会从默认配置再塞一份 basicConstraints，重复扩展导致 `openssl verify`
+# 报 `unable to get local issuer certificate`）。
+make_self_signed_ca() { # key out subject days
+  local key="$1" crt="$2" subject="$3" days="$4"
+  local ext="${key}.ext.tmp" csr="${key}.csr.tmp"
+  cat >"$ext" <<EOF
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+EOF
+  openssl req -new -key "$key" -out "$csr" -subj "$subject" >/dev/null 2>&1
+  openssl x509 -req -in "$csr" -signkey "$key" -sha384 \
+    -days "$days" -extfile "$ext" -out "$crt" >/dev/null 2>&1
+  rm -f "$csr" "$ext"
+}
+
 # ① 网关 CA（信任锚；只建一次，绝不重生成）
 if [[ -n "${GATEWAY_CA_CRT:-}" && -n "${GATEWAY_CA_KEY:-}" ]]; then
   # 导入外部 CA 到 identity/public（配置固定引用 identity/public/gateway-ca.crt.pem，故复制而非外链）
@@ -228,11 +245,7 @@ elif [[ -f "$CA_KEY" && -f "$CA_CRT" ]]; then
   note "复用已有 CA：${CA_CRT}"
 else
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$CA_KEY" >/dev/null 2>&1
-  openssl req -x509 -new -key "$CA_KEY" -sha384 \
-    -out "$CA_CRT" -days "$CA_DAYS" \
-    -subj "/CN=Wist Gateway CA" \
-    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
+  make_self_signed_ca "$CA_KEY" "$CA_CRT" "/CN=Wist Gateway CA" "$CA_DAYS"
   chmod 600 "$CA_KEY"
   note "已建网关 CA（信任锚，私钥务必备份）：${CA_CRT}"
 fi
@@ -252,11 +265,7 @@ elif [[ -f "$AGENT_CA_KEY_FILE" && -f "$AGENT_CA_CRT_FILE" ]]; then
   note "复用已有 agent CA：${AGENT_CA_CRT_FILE}"
 else
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$AGENT_CA_KEY_FILE" >/dev/null 2>&1
-  openssl req -x509 -new -key "$AGENT_CA_KEY_FILE" -sha384 \
-    -out "$AGENT_CA_CRT_FILE" -days "$AGENT_CA_DAYS" \
-    -subj "/CN=Wist Agent CA" \
-    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
+  make_self_signed_ca "$AGENT_CA_KEY_FILE" "$AGENT_CA_CRT_FILE" "/CN=Wist Agent CA" "$AGENT_CA_DAYS"
   chmod 600 "$AGENT_CA_KEY_FILE"
   note "已建 agent CA（签 agent 客户端证书；私钥与网关 CA 一起备份）：${AGENT_CA_CRT_FILE}"
 fi

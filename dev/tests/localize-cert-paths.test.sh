@@ -94,6 +94,8 @@ WA_KEY="${S}/identity/wparse-admin/private/wparse-admin-tls.key.pem"
 has "已建网关 CA" "${out}" "建出了网关 CA"
 has "已用 CA 签发网关叶证书" "${out}" "签出了叶证书"
 has "CA:TRUE" "$(san_text "${CA}")" "CA 证书带 basicConstraints CA:TRUE（-addext 真的生效）"
+chk "网关 CA 只有一份 Basic Constraints" "1" "$(san_text "${CA}" | grep -c 'Basic Constraints' || true)"
+chk "agent CA 只有一份 Basic Constraints" "1" "$(san_text "${S}/identity/gateway/public/agent-ca.crt.pem" | grep -c 'Basic Constraints' || true)"
 env -i PATH="${MIN_PATH}" openssl verify -CAfile "${CA}" "${CRT}" >/dev/null 2>&1
 chk "叶由该 CA 签发" "0" "$?"
 chk "数据面独立叶证书已生成" "1" "$([[ -f "${DP_CRT}" && -f "${DP_KEY}" ]] && echo 1 || echo 0)"
@@ -244,7 +246,11 @@ mk_stack "${S7}"
 out="$(run_web "${S7}" "web.example.test")"; rc=$?
 chk "web 首次 exit 0" "0" "${rc}"
 WCRT="${S7}/identity/web/public/web-tls.crt.pem"
+WCA="${S7}/identity/web/public/web-ca.crt.pem"
 has "已用 web CA 签发叶证书" "${out}" "签出 web 叶证书"
+chk "web CA 只有一份 Basic Constraints" "1" "$(san_text "${WCA}" | grep -c 'Basic Constraints' || true)"
+env -i PATH="${MIN_PATH}" openssl verify -CAfile "${WCA}" "${WCRT}" >/dev/null 2>&1
+chk "web 叶由 web CA 签发" "0" "$?"
 before="$(sha "${WCRT}")"
 out="$(run_web "${S7}" "web.example.test")"; rc=$?
 chk "web 幂等 exit 0" "0" "${rc}"

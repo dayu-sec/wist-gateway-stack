@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.3-alpha] - 2026-12-27
+
+### 修复
+
+- CA 自签改用 CSR + `x509 -req -signkey -extfile`（不再用 `req -x509 -addext`）：
+  避免 OpenSSL 1.1.1 下 basicConstraints 重复导致 `openssl verify` 失败、web 叶证书每次 localize 重签。
+  覆盖网关 CA / agent CA / web CA；同步补强证书回归测试。
+
 ## [0.33.2-alpha] - 2026-12-27
 
 ### 跟版

@@ -79,12 +79,22 @@ elif [[ -f "$CA_KEY" && -f "$CA_CRT" ]]; then
   note "复用已有 web CA：${CA_CRT}"
 else
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$CA_KEY" >/dev/null 2>&1
-  openssl req -x509 -new -key "$CA_KEY" -sha384 \
-    -out "$CA_CRT" -days "$CA_DAYS" \
-    -subj "/CN=Wist Gateway Web CA" \
-    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
   chmod 600 "$CA_KEY"
+  # 不用 `req -x509 -addext`：OpenSSL 1.1.1 的 `req -x509` 会从默认配置再塞一份
+  # basicConstraints，和 -addext 的重复 → `openssl verify` 报
+  # `unable to get local issuer certificate`。改用 CSR + `x509 -req -signkey -extfile`
+  # 自签，extensions 只来自这份文件，OpenSSL 1.1.1 / 3.x / LibreSSL 一致。
+  ca_ext="${PRIV}/.ca.ext"
+  ca_csr="${PRIV}/.ca.csr"
+  cat >"$ca_ext" <<EOF
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+EOF
+  openssl req -new -key "$CA_KEY" -out "$ca_csr" -subj "/CN=Wist Gateway Web CA" >/dev/null 2>&1
+  openssl x509 -req -in "$ca_csr" -signkey "$CA_KEY" -sha384 \
+    -days "$CA_DAYS" -extfile "$ca_ext" -out "$CA_CRT" >/dev/null 2>&1
+  rm -f "$ca_csr" "$ca_ext"
   note "已建 web CA（信任锚，私钥务必备份）：${CA_CRT}"
 fi
 

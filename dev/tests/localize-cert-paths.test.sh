@@ -118,6 +118,23 @@ chk "wparse 管理面私钥独立于 admin-tls / data-plane" "1" "$([[ "$(sha "$
 chk "新装 value.json 已生成" "1" "$([[ -f "${S}/configs/gateway/wist-gateway.value.json" ]] && echo 1 || echo 0)"
 chk "新装 admin_token 已生成" "1" "$([[ -s "${S}/.wist/sec-value.yml" ]] && echo 1 || echo 0)"
 
+echo "== 1b) agent CA CSR：P-384 密钥必须用 SHA-384 签（否则中心签出坏中间证书）=="
+CSR="${S}/identity/gateway/public/agent-ca.csr.pem"
+AGENT_KEY="${S}/identity/gateway/private/agent-ca.key.pem"
+chk "agent CA CSR 已生成" "1" "$([[ -f "${CSR}" ]] && echo 1 || echo 0)"
+csr_sig() { env -i PATH="${MIN_PATH}" openssl req -in "$1" -noout -text 2>/dev/null | grep 'Signature Algorithm' || true; }
+has "SHA384" "$(csr_sig "${CSR}")" "新装 agent CA CSR 用 SHA-384 签"
+csr_good="$(sha "${CSR}")"
+out="$(run_gw "${S}" "gw.example.test")"; rc=$?
+chk "已有合规 CSR 重跑 exit 0" "0" "${rc}"
+chk "已有合规 CSR 不重写（幂等）" "${csr_good}" "$(sha "${CSR}")"
+# 存量坏 CSR：P-384 密钥 + 默认 SHA-256 签 → 重跑 localize 必须自动重建为 SHA384。
+env -i PATH="${MIN_PATH}" openssl req -new -key "${AGENT_KEY}" -subj "/CN=Wist Agent CA" -out "${CSR}" >/dev/null 2>&1
+has "SHA256" "$(csr_sig "${CSR}")" "坏 CSR 已注入（SHA256）"
+out="$(run_gw "${S}" "gw.example.test")"; rc=$?
+chk "坏 CSR 重跑 exit 0" "0" "${rc}"
+has "SHA384" "$(csr_sig "${CSR}")" "坏 CSR 自动重建为 SHA384"
+
 echo "== 2) SAN 覆盖域名 → 不重签（幂等）=="
 before="$(sha "${CRT}")"
 dp_before="$(sha "${DP_CRT}")"

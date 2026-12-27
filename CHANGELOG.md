@@ -3,6 +3,22 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.1-alpha] - 2026-12-27
+
+### 修复
+
+- `scripts/init-gateway.sh`：agent CA CSR 改用 `-sha384`（P-384 密钥的签名摘要必须与曲线匹配）；
+  已有 CSR 若公钥曲线与签名摘要不匹配则自动重建（同 key / 同 subject）。
+  此前 P-384 密钥用默认 SHA-256 签的 CSR 会被中心按签名算法 OID 推断成 `prime256v1`，
+  签出 SPKI OID 与公钥（P-384）不符的不可用 `agent-ca.center.pem`，共享灯塔 mTLS
+  握手报 `UnknownCA`（`invalid peer certificate: UnknownIssuer`）。
+
+### 升级注意
+
+- 已有栈升级后 `gops sys localize` 会自动重建坏 CSR；还需让 gwlinkd 重签
+  `identity/gateway/public/agent-ca.center.pem`（删除旧文件后重启 gwlinkd 或等下一轮重签），
+  并让 agent 重新签发/续期客户端证书，才能带上新的中间 CA 链。
+
 ## [0.33.0-alpha] - 2026-12-27
 
 ### 跟版

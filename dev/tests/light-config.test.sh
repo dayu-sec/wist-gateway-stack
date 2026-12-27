@@ -8,11 +8,9 @@
 #      并投影 agent CA / 网关 CA / 中心信任锚 / gwlinkd 节点身份；
 #   2. 渲染值：vantage_id 缺省 `internal-<gateway_id>`、kind=internal、tenant_id 取自网关归属
 #      （wist-gateway-pub.toml 的 [agent].tenant_id）、对外地址缺省 `https://<域名>:<端口>`；
-#   3. 显式 LIGHT_LIGHTHOUSE_ID / LIGHT_TENANT_ID / LIGHT_PUBLIC_ENDPOINT 覆盖，
-#      且对外地址的额外主机进证书 SAN；
+#   3. 已删除的 LIGHT 配置（kind / id / tenant / endpoint 等）不再控制渲染结果；
 #   4. 重复跑幂等（渲染值不重写、叶证书不重签）；
 #   5. 网关 CA 缺失时不生成灯塔身份（identity_enabled=false），不硬失败；
-#   6. 非法 LIGHT_VANTAGE_KIND（internet）直接拒绝（互联网灯塔部署在 wist-light-stack）；
 #   7. compose 接线：两个服务都在、挂 configs/light 与 identity/light、端口/用户对齐。
 set -uo pipefail
 
@@ -113,23 +111,28 @@ for f in tenant-agent-ca.pem server-ca.pem control-center.pem center-credential.
 done
 ok "叶证书与投影齐备"
 
-echo "② 显式覆盖与额外对外主机进 SAN"
+echo "② 已删除的 LIGHT 配置不再生效"
 root="${TMP}/override"
 mk_stack "${root}"
 run_init "${root}" LIGHT_LIGHTHOUSE_ID=internal-custom LIGHT_TENANT_ID=tenant-x \
-  LIGHT_PUBLIC_ENDPOINT=https://internal.example:19600 || no "覆盖场景 init-light.sh 失败"
+  LIGHT_PUBLIC_ENDPOINT=https://internal.example:19600 \
+  LIGHT_VANTAGE_KIND=internet || no "忽略旧配置场景 init-light.sh 失败"
 json="${root}/configs/light/wist-light-ctrl.value.json"
-[[ "$(jget "${json}" vantage_id)" == '"internal-custom"' ]] || no "LIGHT_LIGHTHOUSE_ID 未生效"
-[[ "$(jget "${json}" tenant_id)" == '"tenant-x"' ]] || no "LIGHT_TENANT_ID 未生效"
-text="$(openssl x509 -in "${root}/identity/light/server.crt.pem" -noout -text 2>/dev/null)"
-case "${text}" in *"DNS:internal.example"*) ;; *) no "对外地址主机没进 SAN" ;; esac
-ok "覆盖生效"
+[[ "$(jget "${json}" vantage_id)" == '"internal-X4"' ]] || no "LIGHTHOUSE_ID 应固定推导"
+[[ "$(jget "${json}" tenant_id)" == '"tenant-default"' ]] || no "tenant_id 应取自网关归属"
+[[ "$(jget "${json}" vantage_kind)" == '"internal"' ]] || no "kind 应固定 internal"
+[[ "$(jget "${json}" center_public_endpoint)" == '"https://gw.example.com:19600"' ]] \
+  || no "对外地址应固定推导：$(jget "${json}" center_public_endpoint)"
+ok "旧配置不再生效"
 
 echo "③ 幂等：重复跑不重签叶、不重写渲染值"
+root="${TMP}/idempotent"
+mk_stack "${root}"
+run_init "${root}" || no "首跑失败"
+json="${root}/configs/light/wist-light-ctrl.value.json"
 cr_before="$(openssl x509 -in "${root}/identity/light/server.crt.pem" -noout -fingerprint -sha256)"
 val_before="$(cat "${json}")"
-run_init "${root}" LIGHT_LIGHTHOUSE_ID=internal-custom LIGHT_TENANT_ID=tenant-x \
-  LIGHT_PUBLIC_ENDPOINT=https://internal.example:19600 || no "重复跑失败"
+run_init "${root}" || no "重复跑失败"
 cr_after="$(openssl x509 -in "${root}/identity/light/server.crt.pem" -noout -fingerprint -sha256)"
 [[ "${cr_before}" == "${cr_after}" ]] || no "重复跑重签了叶证书"
 [[ "${val_before}" == "$(cat "${json}")" ]] || no "重复跑改了渲染值"
@@ -147,20 +150,10 @@ json="${root}/configs/light/wist-light-ctrl.value.json"
 [[ ! -f "${root}/identity/light/server.crt.pem" ]] || no "缺 CA 时不该生成叶证书"
 ok "缺 CA 降级"
 
-echo "⑤ 非法 vantage kind 拒绝"
-root="${TMP}/bad-kind"
-mk_stack "${root}"
-if run_init "${root}" LIGHT_VANTAGE_KIND=internet; then
-  no "LIGHT_VANTAGE_KIND=internet 应该被拒"
-else
-  grep -q "只支持 internal" "${TMP}/init.log" || no "拒绝原因不清楚：$(cat "${TMP}/init.log")"
-  ok "非法 kind 被拒"
-fi
-
-echo "⑤b 对外地址为 IP：SAN 必须用 IP: 而非 DNS:"
+echo "⑤ 对外地址为 IP 时 SAN 必须用 IP:"
 root="${TMP}/ip-host"
 mk_stack "${root}"
-run_init "${root}" LIGHT_PUBLIC_ENDPOINT=https://10.0.0.5:19600 \
+run_init "${root}" WEB_DOMAIN=10.0.0.5 \
   || no "IP 对外地址场景失败：$(cat "${TMP}/init.log")"
 text="$(openssl x509 -in "${root}/identity/light/server.crt.pem" -noout -text 2>/dev/null)"
 case "${text}" in *"IP Address:10.0.0.5"*) ;; *) no "IP 对外主机没进 SAN（应为 IP Address）" ;; esac
@@ -179,15 +172,6 @@ json="${root}/configs/light/wist-light-ctrl.value.json"
 [[ ! -f "${root}/identity/light/control-center.pem" ]] || no "不该凭空生成 control-center.pem"
 ok "缺中心身份降级"
 
-echo "⑤d LIGHT_CENTER_ENDPOINT 覆盖 gwlinkd .env"
-root="${TMP}/center-override"
-mk_stack "${root}"
-run_init "${root}" LIGHT_CENTER_ENDPOINT=https://override.example:3100 \
-  || no "覆盖中心地址失败：$(cat "${TMP}/init.log")"
-json="${root}/configs/light/wist-light-ctrl.value.json"
-[[ "$(jget "${json}" center_endpoint)" == '"https://override.example:3100"' ]] \
-  || no "显式 LIGHT_CENTER_ENDPOINT 应覆盖 .env：$(jget "${json}" center_endpoint)"
-ok "中心地址覆盖生效"
 
 echo "⑥ compose 接线"
 compose="${S}/sys/docker-compose.yml"

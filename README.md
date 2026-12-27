@@ -45,7 +45,9 @@
 > **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.43.0-alpha`），升级时**连同 `sys/data-plane/` 一起升**。
 >
 > **办公灯塔（`wist-light-ctrl`）**：随本栈集成的 `internal` vantage（与 `wist-light-stack`
-> 的共享互联网灯塔同镜像，差异在 `LIGHT_VANTAGE_KIND=internal`）。控制台已并入 gateway-web 的「灯塔探测」页：
+> 的共享互联网灯塔同镜像；`kind` / `vantage_id` / 中心地址均固定推导，没有部署变量）。
+> 办公灯塔启用/关闭是网关运行态开关，在控制台「节点配置」页切换（默认开启，热生效）。
+> 控制台已并入 gateway-web 的「灯塔探测」页：
 > 探测记录由网关管理面 `GET /api/v1/admin/light/probe-records` 代理到镜像内 ctrl 的明文只读面（19501，不发布宿主端口），
 > 与其它管理面同一套鉴权（`admin_token`）。它只**出站**向中心拉测试许可（复用本栈
 > gwlinkd 节点身份：`identity/light/center-credential.json` 由 `scripts/init-light.sh` 从

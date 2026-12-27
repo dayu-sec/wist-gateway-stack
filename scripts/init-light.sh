@@ -47,11 +47,7 @@ case "${WEB_DOMAIN}" in
   *[!A-Za-z0-9.-]* | .* | *.) die "WEB_DOMAIN 不合法：'${WEB_DOMAIN}'" ;;
 esac
 
-VANTAGE_KIND="${LIGHT_VANTAGE_KIND:-internal}"
-case "${VANTAGE_KIND}" in
-  internal) ;;
-  *) die "LIGHT_VANTAGE_KIND 只支持 internal（共享互联网灯塔部署在 wist-light-stack）：'${VANTAGE_KIND}'" ;;
-esac
+VANTAGE_KIND="internal"
 
 API_PORT="${LIGHT_API_HOST_PORT:-19600}"
 case "${API_PORT}" in
@@ -61,19 +57,8 @@ if [ "${API_PORT}" -lt 1 ] || [ "${API_PORT}" -gt 65535 ]; then
   die "LIGHT_API_HOST_PORT 必须在 1..65535：'${API_PORT}'"
 fi
 
-POLL_INTERVAL="${LIGHT_POLL_INTERVAL_SECONDS:-2}"
-case "${POLL_INTERVAL}" in
-  '' | *[!0-9]*) die "LIGHT_POLL_INTERVAL_SECONDS 必须是正整数：'${POLL_INTERVAL}'" ;;
-esac
-if [ "${POLL_INTERVAL}" -lt 1 ] || [ "${POLL_INTERVAL}" -gt 60 ]; then
-  die "LIGHT_POLL_INTERVAL_SECONDS 必须在 1..60：'${POLL_INTERVAL}'"
-fi
-
-REGISTER_ON_START="${LIGHT_REGISTER_ON_START:-true}"
-case "${REGISTER_ON_START}" in
-  true | false) ;;
-  *) die "LIGHT_REGISTER_ON_START 只支持 true | false：'${REGISTER_ON_START}'" ;;
-esac
+POLL_INTERVAL=2
+REGISTER_ON_START=true
 
 # ── 现场态：gwlinkd 的 .env（网关标识 / 中心地址）───────────────────────────
 # 它是页面接入 / 现场编辑写入的**真值**（升级不重渲），只读它、不改它。
@@ -102,17 +87,16 @@ GATEWAY_ID="$(site_state_value GWLINKD_GATEWAY_ID)"
 [ -n "${GATEWAY_ID}" ] || GATEWAY_ID="${GWLINKD_GATEWAY_ID:-}"
 [ -n "${GATEWAY_ID}" ] || GATEWAY_ID="gw-local"
 
-LIGHTHOUSE_ID="${LIGHT_LIGHTHOUSE_ID:-}"
-[ -n "${LIGHTHOUSE_ID}" ] || LIGHTHOUSE_ID="internal-${GATEWAY_ID}"
+LIGHTHOUSE_ID="internal-${GATEWAY_ID}"
 case "${LIGHTHOUSE_ID}" in
   '' | *[!A-Za-z0-9._:-]*)
     die "LIGHTHOUSE_ID 只允许 [A-Za-z0-9._:-]（与中心登记校验同口径）：'${LIGHTHOUSE_ID}'"
     ;;
 esac
 
-# 租户 ID：显式 LIGHT_TENANT_ID 优先，否则取网关归属（[agent].tenant_id）。
+# 租户 ID：取网关归属（[agent].tenant_id）。
 # 它**必须**等于本栈网关签发的 agent 证书 URI SAN 的 tenant 段（agent 注册时由网关填）。
-TENANT_ID="${LIGHT_TENANT_ID:-}"
+TENANT_ID=""
 if [ -z "${TENANT_ID}" ]; then
   PUB_FILE="${GATEWAY_IDENTITY}/public/wist-gateway-pub.toml"
   # 用函数包一层 heredoc：macOS 自带的 bash 3.2 在 `$(... <<'PY' ...)` 里会把 heredoc
@@ -146,18 +130,14 @@ PY
   fi
 fi
 [ -n "${TENANT_ID}" ] ||
-  die "推不出 lighthouse 的 tenant_id：设 LIGHT_TENANT_ID，或在 ${GATEWAY_IDENTITY}/public/wist-gateway-pub.toml 的 [agent] 段写 tenant_id"
+  die "推不出 lighthouse 的 tenant_id：请在 ${GATEWAY_IDENTITY}/public/wist-gateway-pub.toml 的 [agent] 段写 tenant_id"
 
-# 中心地址：显式 LIGHT_CENTER_ENDPOINT 优先；否则跟随 gwlinkd 接入的中心（现场态 .env 优先）。
-CENTER_ENDPOINT="${LIGHT_CENTER_ENDPOINT:-}"
-[ -n "${CENTER_ENDPOINT}" ] || CENTER_ENDPOINT="$(site_state_value GWLINKD_CENTER_ENDPOINT)"
+# 中心地址：跟随 gwlinkd 接入的中心（现场态 .env 优先）。
+CENTER_ENDPOINT="$(site_state_value GWLINKD_CENTER_ENDPOINT)"
 [ -n "${CENTER_ENDPOINT}" ] || CENTER_ENDPOINT="${GWLINKD_CENTER_ENDPOINT:-}"
 
-# 对外报到地址（agentd 关联灯塔用）：显式值优先，否则按站点域名 + 宿主端口拼。
-PUBLIC_ENDPOINT="${LIGHT_PUBLIC_ENDPOINT:-}"
-if [ -z "${PUBLIC_ENDPOINT}" ]; then
-  PUBLIC_ENDPOINT="https://${WEB_DOMAIN}:${API_PORT}"
-fi
+# 对外报到地址（agentd 关联灯塔用）：按站点域名 + 宿主端口拼。
+PUBLIC_ENDPOINT="https://${WEB_DOMAIN}:${API_PORT}"
 
 # ── 身份：网关 CA / agent CA 就绪才生成 ─────────────────────────────────────
 CA_CRT="${GATEWAY_IDENTITY}/public/gateway-ca.crt.pem"
@@ -241,6 +221,21 @@ host_kind() {
   esac
 }
 
+# 证书 SAN 是否已含指定 IP（0=含 1=不含 2=读不出）。
+san_has_ip() { # $1=证书路径 $2=IP
+  local text entries ip
+  if ! text="$(openssl x509 -in "$1" -noout -text 2>/dev/null)"; then
+    return 2
+  fi
+  entries="$(printf '%s\n' "${text}" | tr ',' '\n' |
+    sed -n 's/^[[:space:]]*IP Address:[[:space:]]*//p' | awk '{print $1}')"
+  while IFS= read -r ip; do
+    [ -n "${ip}" ] || continue
+    [ "${ip}" = "$2" ] && return 0
+  done <<<"${entries}"
+  return 1
+}
+
 # ── 服务端叶证书：网关 CA 签发，SAN 覆盖 WEB_DOMAIN / localhost / 127.0.0.1 / 对外 host ──
 TLS_CRT="${IDENTITY}/server.crt.pem"
 TLS_KEY="${IDENTITY}/server.key.pem"
@@ -252,7 +247,10 @@ if [ "${IDENTITY_ENABLED}" = true ]; then
     ok=1
     for name in "${WEB_DOMAIN}" localhost; do
       san_rc=0
-      wist_san_covers_domain "${TLS_CRT}" "${name}" || san_rc=$?
+      case "$(host_kind "${name}")" in
+        ip) san_has_ip "${TLS_CRT}" "${name}" || san_rc=$? ;;
+        *) wist_san_covers_domain "${TLS_CRT}" "${name}" || san_rc=$? ;;
+      esac
       [ "${san_rc}" = 0 ] || ok=0
     done
     cert_text="$(openssl x509 -in "${TLS_CRT}" -noout -text 2>/dev/null || true)"
@@ -269,10 +267,9 @@ if [ "${IDENTITY_ENABLED}" = true ]; then
           [ "${san_rc}" = 0 ] || ok=0
           ;;
         ip)
-          case "${cert_text}" in
-            *"IP Address:${PUBLIC_HOST}"*) ;;
-            *) ok=0 ;;
-          esac
+          san_rc=0
+          san_has_ip "${TLS_CRT}" "${PUBLIC_HOST}" || san_rc=$?
+          [ "${san_rc}" = 0 ] || ok=0
           ;;
       esac
     fi
@@ -288,7 +285,10 @@ if [ "${IDENTITY_ENABLED}" = true ]; then
       openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "${TLS_KEY}" >/dev/null 2>&1
       chmod 600 "${TLS_KEY}"
     fi
-    san_list="DNS:${WEB_DOMAIN},DNS:localhost,IP:127.0.0.1"
+    case "$(host_kind "${WEB_DOMAIN}")" in
+      ip) san_list="IP:${WEB_DOMAIN},DNS:localhost,IP:127.0.0.1" ;;
+      *) san_list="DNS:${WEB_DOMAIN},DNS:localhost,IP:127.0.0.1" ;;
+    esac
     if [ -n "${PUBLIC_HOST}" ] && [ "${PUBLIC_HOST}" != "${WEB_DOMAIN}" ] &&
       [ "${PUBLIC_HOST}" != "localhost" ] && [ "${PUBLIC_HOST}" != "127.0.0.1" ]; then
       case "$(host_kind "${PUBLIC_HOST}")" in
@@ -385,7 +385,7 @@ if [ -n "${CENTER_ENDPOINT}" ]; then
     note "note: 中心地址已就绪，但 ${GWLINKD_DIR}/credential.json 尚未生成（gwlinkd 接入中心后才有）；[center] 先渲染，灯塔进程会重试到身份文件出现（下次 localize 后生效）"
   fi
 else
-  note "note: 推不出中心地址（GWLINKD_CENTER_ENDPOINT / LIGHT_CENTER_ENDPOINT 均为空）；不渲染 [center]（办公灯塔不会向中心拉许可）"
+  note "note: 推不出中心地址（GWLINKD_CENTER_ENDPOINT 为空）；不渲染 [center]（办公灯塔不会向中心拉许可）"
 fi
 
 # ── 渲染值（gx.tpl 的输入；原子写 + 内容不变不碰 mtime）──────────────────────

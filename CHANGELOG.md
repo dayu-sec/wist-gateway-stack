@@ -3,7 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.33.0-alpha] - 2026-12-27
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.98.0-alpha` → **`v0.99.1-alpha`**：办公灯塔运行态开关、暴露面等级 0..4，
+  弱口令字典包解析限制 tar 成员大小。
+- `WEB_TAG` `v0.78.1-alpha` → **`v0.79.0-alpha`**：探测灯塔开关与暴露面等级 Tab。
 
 ### 变更
 

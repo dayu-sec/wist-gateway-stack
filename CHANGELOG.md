@@ -3,6 +3,16 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.4-alpha] - 2026-12-27
+
+### 跟版
+
+- `LIGHT_TAG` `v0.3.0-alpha` → **`v0.4.0-alpha`**：单任务端口上限提升到 256、双栈观测源 IP 归一为 IPv4。
+
+### 变更
+
+- 办公灯塔配置模板 `probe.max_targets_per_task` 从 16 调整为 256。
+
 ## [0.33.3-alpha] - 2026-12-27
 
 ### 修复

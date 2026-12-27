@@ -27,7 +27,7 @@ kind = "{{vantage_kind}}"
 connect_timeout_ms = 2000
 default_task_ttl_secs = 120
 max_task_ttl_secs = 900
-max_targets_per_task = 16
+max_targets_per_task = 256
 
 # 每租户 / 每 agent 限流与配额（0 = 不限制）。
 [limits]

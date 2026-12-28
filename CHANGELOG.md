@@ -3,6 +3,17 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.9-alpha] - 2026-12-28
+
+### 新增
+
+- 办公灯塔 `wist-light-ctrl` 配置模板新增 `[external_scan]` 默认段（占位；办公灯塔不接收外部地址）。
+
+### 跟版
+
+- `LIGHT_TAG` `v0.5.0-alpha` → **`v0.7.0-alpha`**。
+- `WEB_TAG` `v0.81.0-alpha` → **`v0.82.0-alpha`**：调查证据表支持外部地址可达性展示。
+
 ## [0.33.8-alpha] - 2026-12-28
 
 ### 跟版

@@ -112,7 +112,7 @@ system:
 - name: LIGHT_CENTER_HOST
   value: ''
 - name: HARVEST_TAG
-  value: v0.12.1-alpha
+  value: v0.13.0-alpha
 - name: HARVEST_CONFIG_DIR
   value: ./configs/harvest
 - name: HARVEST_RUN_DIR

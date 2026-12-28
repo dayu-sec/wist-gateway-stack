@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.7-alpha] - 2026-12-28
+
+### 跟版
+
+- `HARVEST_TAG` `v0.12.1-alpha` → **`v0.13.0-alpha`**：补齐负载均衡（CLB/SLB）与第一梯队
+  网络对象字段（ENI、VPC 对等连接、云联网、NAT、网络 ACL）。
+
 ## [0.33.6-alpha] - 2026-12-28
 
 ### 跟版

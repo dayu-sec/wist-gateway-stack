@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.6-alpha] - 2026-12-28
+
+### 跟版
+
+- `WEB_TAG` `v0.80.0-alpha` → **`v0.80.1-alpha`**：调查证据表把 `side_effect=tcp_handshake_only`
+  展示为「探测方式：仅 TCP 连接尝试（成功则握手即关，不发送应用层数据）」。
+
 ## [0.33.5-alpha] - 2026-12-28
 
 ### 跟版

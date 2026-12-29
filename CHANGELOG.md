@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.13-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.100.1-alpha` → **`v0.101.0-alpha`**：新增
+  `POST /api/v1/agent/knowledge-tables:poll`，一次下发 agent 面向知识库模式表
+  （`server_software` / `security_libraries` / `governed_software`）。
+- `KNOWLEDGE_PATH` `v0.25.0-alpha/wist-knowledge-0.25.0-alpha.tar.gz` →
+  **`v1.0.0-alpha/wist-knowledge-1.0.0-alpha.tar.gz`**：知识库 1.0.0 新增三张模式表白名单
+  （`server-software.toml` / `security-libraries.toml` / `governed-software.toml`），
+  要求 `wist-gateway >=0.101.0`；出厂初始包随栈预置（默认成熟度不放行，需按需启）。
+
+### 升级注意
+
+- 先升网关再下发/激活新知识包：旧网关 + 新知识包的升级计划会被拒
+  （`knowledge_package_incompatible`，要求网关 ≥0.101.0）。
+
 ## [0.33.12-alpha] - 2026-12-29
 
 ### 跟版

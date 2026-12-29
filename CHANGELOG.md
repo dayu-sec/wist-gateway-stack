@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.12-alpha] - 2026-12-29
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.100.0-alpha` → **`v0.100.1-alpha`**：建升级计划时读取 agentd 可用
+  版本不再长时间停在「正在读取可用版本…」（网关把安装包兼容声明落库，列表不再逐包读归档）。
+
 ## [0.33.11-alpha] - 2026-12-29
 
 ### 跟版

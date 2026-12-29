@@ -3,6 +3,14 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.10-alpha] - 2026-12-29
+
+### 跟版
+
+- `LIGHT_TAG` `v0.7.0-alpha` → **`v0.8.2-alpha`**：办公灯塔跟版外部探测信标与后台扫描。
+- `WEB_TAG` `v0.82.0-alpha` → **`v0.82.2-alpha`**：调查证据表展示外部归属 `not_exposed`、
+  `inbound_match` / `marker_hops` / `dscp_cleared`。
+
 ## [0.33.9-alpha] - 2026-12-28
 
 ### 新增

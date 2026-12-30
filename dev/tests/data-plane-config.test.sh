@@ -131,6 +131,14 @@ for need in 'connect = "file_json_sink"' 'connect = "vm_metrics_sink"' \
   fi
 done
 
+# monitor 的 VM 出口必须把 `ts` 消费成时间戳（0.44 通用 VM sink 不设 time_field 时会把 ts 当 label）：
+MONITOR_SINK="${WORK}/topology/sinks/infra.d/monitor.toml"
+MONITOR_CFG="$(sed 's/#.*//' "${MONITOR_SINK}")"
+if [[ "${MONITOR_CFG}" != *'time_field = "ts"'* ]]; then
+  echo '[FAIL] monitor 的 vm_gateway 必须设置 time_field = "ts"（否则 ts 成为 label、序列爆炸）' >&2
+  exit 1
+fi
+
 # 报告落点必须是**连接器默认目录**（`./data/out_dat`），即本分组不覆写 `base`：
 # 网关按 `report_dir`（stack 缺省 `data/out_dat`）读目录，两侧改一边就会让「主机 → 调查」页恒空。
 IVSREP_SINK="${WORK}/topology/sinks/business.d/agent_ivsrep.toml"

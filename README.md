@@ -42,7 +42,7 @@
 
 > **镜像两处源**：两个发布流水线都双推 —— `ghcr.io/dayu-sec/*`（境外）与 `dy-sec.tencentcloudcr.com/cloud/*`（腾讯云 TCR，国内快）。compose 里的镜像源与 tag 都是变量：改**产品默认**改 `sys/setting/vars.yml`（默认 TCR），改**本环境用什么**改 `values/value.yml`（推荐，一条命令生效，见「变量与本地化」）。
 >
-> **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.43.0-alpha`），升级时**连同 `sys/data-plane/` 一起升**。
+> **wparse 不同**：它是**上游镜像**（默认 `ghcr.io/wp-labs/warp-parse`）—— 拉不到 ghcr.io 的环境把 `WARP_SPC` 指向 `dy-sec.tencentcloudcr.com/cloud`（本项目发布时会把同版本同步一份到 TCR；换其它版本仍需先同步）即可，`WPARSE_TAG` 不变。它还与 `sys/data-plane/` **强耦合**：引擎版本一变，`conf/connectors/models/topology` 的 schema 可能跟着变，所以 `WPARSE_TAG` 必须钉版本（当前 `0.44.0-alpha`），升级时**连同 `sys/data-plane/` 一起升**。
 >
 > **办公灯塔（`wist-light-ctrl`）**：随本栈集成的 `internal` vantage（与 `wist-light-stack`
 > 的共享互联网灯塔同镜像；`kind` / `vantage_id` / 中心地址均固定推导，没有部署变量）。

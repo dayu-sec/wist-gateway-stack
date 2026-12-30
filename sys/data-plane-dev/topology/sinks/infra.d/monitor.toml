@@ -30,6 +30,8 @@ roll_compress = "gzip"
 sync = true
 
 # 统计指标镜像到 VictoriaMetrics（endpoint 由 WPARSE_VM_ENDPOINT 环境变量注入）
+# 0.44.x 通用 VM sink 按 `__name__`/`values` 每记录生成一个样本；
+# `time_field = "ts"` 让 `ts` 作为样本时间戳消费，否则会被当成普通 label（每个 ts 一条序列）。
 [[sink_group.sinks]]
 name = "vm_gateway"
 connect = "victoriametrics_sink"
@@ -37,3 +39,4 @@ tags = ["sink:vmetrics"]
 
 [sink_group.sinks.params]
 endpoint = "${WPARSE_VM_ENDPOINT}"
+time_field = "ts"

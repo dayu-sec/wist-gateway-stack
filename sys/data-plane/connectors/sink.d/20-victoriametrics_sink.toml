@@ -1,5 +1,5 @@
 [[connectors]]
-allow_override = ["endpoint", "api_path", "flush_secs", "timeout_secs"]
+allow_override = ["endpoint", "api_path", "flush_secs", "timeout_secs", "time_field"]
 id = "victoriametrics_sink"
 type = "victoriametrics"
 

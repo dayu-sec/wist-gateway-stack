@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.15-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.101.1-alpha` → **`v0.101.2-alpha`**：修复跨仓知识库目录版本断言
+  （`v0.101.1-alpha` 发布门禁未通过、未产出镜像，平台用本版）。
+
 ## [0.33.14-alpha] - 2026-12-30
 
 ### 跟版

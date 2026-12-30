@@ -212,6 +212,7 @@ wist-gateway-stack/
     init-knowledge-signing.sh # （可选）放置知识库验签公钥；给了就**强制验签**内容包
     backup-gateway.sh       # 备份网关**身份与配置**（两级 --level）；数据库与历史不用备（见「备份与恢复」）
     restore-gateway.sh      # 从备份恢复（新机器重建）；库/历史不需要恢复
+    clear-runtime-history.sh # 清理运行历史（数据面输出 / 日志 / 指标 / 历史安装包 / 采集历史）；默认 dry-run，--apply 走 gops 停/起栈
   .github/workflows/release.yml     # 打包发布（见「制品包」）
   README.md
 ```
@@ -702,3 +703,7 @@ docker 会把**缺失的 bind 文件源**静默建成同名空目录，而 wpars
 - **只搬身份**：`restore-gateway.sh --pem-only` 只恢复 `.pem`（CA / 叶证书 / 私钥），跳过 toml / value.json / 库。**注意**：库里存着 agent 的**凭据**，只搬 PEM 会让老 agent **401**。
 - 两级都**不含**（都可重生成/重导入）：指标历史（VictoriaMetrics 卷）、安装包缓存、页面证书、`content/`。
 - 恢复后重启网关即可，持有效证书的 agent **自动回来，无需逐台重装**。
+- 需要清掉运行历史（日志 / 指标 / 数据面输出 / 历史安装包 / 采集任务历史）时用
+  `scripts/clear-runtime-history.sh`：默认 dry-run 只列清单；`--apply` 会先 `gops run stop`、
+  清理后 `gops run start`（支持 `--only` 选类别、`--no-restart` 清理后不自动起）。
+  身份、配置、store 库、`install-package/current`、知识库与数据面 `work` 不会被碰。

@@ -3,6 +3,23 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.36.0-alpha] - 2026-12-31
+
+### 新增
+
+- 新增 `scripts/clear-runtime-history.sh`：清除运行历史（数据面输出 / 网关日志 /
+  历史安装包缓存 / VictoriaMetrics 指标卷 / harvest 采集历史 / gwlinkd 升级历史），
+  默认 dry-run 只列清单与可释放空间；`--apply` 走 `gops run stop` → 清理 → `gops run start`。
+  保留 `identity/`、配置、store 库、`install-package/current`、知识库与数据面 `work`；
+  支持 `--only` 选类别、`--no-restart` 清理后不自动起；附 `dev/tests` 回归测试与 README 说明。
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.103.0-alpha` → **`v0.103.1-alpha`**：代理维护模式放开发现快照只读与
+  安装码签发/作废端点。
+- `WEB_TAG` `v0.82.7-alpha` → **`v0.82.8-alpha`**：日志页文件模糊过滤与完整绝对路径，
+  调查时间本地化与「查看证据表」按钮不换行。
+
 ## [0.35.0-alpha] - 2026-12-30
 
 ### 跟版

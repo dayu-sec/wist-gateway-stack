@@ -3,6 +3,20 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.33.14-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.101.0-alpha` → **`v0.101.1-alpha`**：管理面新增批量强制续期客户端证书接口
+  `POST /api/v1/admin/agents/credentials:refresh`（存量 leaf-only 证书批量补链 / 强制轮换）。
+- `WEB_TAG` `v0.82.3-alpha` → **`v0.82.5-alpha`**：新增「客户端证书」页（证书到期时间、剩余天数，
+  单台 / 全部「更新证书」；续签后到期时间变化即成功）与机队面板「更新客户端证书」入口。
+
+### 升级注意
+
+- 「更新证书」依赖 `wist-gateway` ≥ 0.101.1；`agentd` 需升级到 0.89.2 才支持缺链证书按
+  6 小时冷却自动重试补链。
+
 ## [0.33.13-alpha] - 2026-12-30
 
 ### 跟版

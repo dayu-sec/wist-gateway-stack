@@ -3,6 +3,26 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.34.0-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.101.2-alpha` → **`v0.102.0-alpha`**：日志采集恢复配置即授权；
+  自定义文件指标对齐正式采集面 `ApplicationMetrics`；修复批量安装码多机注册撞号
+  （`duplicate_agent_registration`）。
+- `WEB_TAG` `v0.82.5-alpha` → **`v0.82.6-alpha`**：指标采集页对齐 `ApplicationMetrics`
+  并增加常用应用模板（WarpParse monitor / 含租户网关 / 通用 JSONL）。
+- `WPARSE_TAG` `0.43.0-alpha` → **`0.44.0-alpha`**：支持 `monitor.jsonl` 指标文件与
+  `time_field = "ts"`。
+- `KNOWLEDGE_PATH` `v1.0.0-alpha/wist-knowledge-1.0.0-alpha.tar.gz` →
+  **`v1.1.0-alpha/wist-knowledge-1.1.0-alpha.tar.gz`**：知识库 1.1.0 新增采集面
+  `ApplicationMetrics`（`catalog_version` 47），要求 `wist-gateway >=0.102.0`。
+
+### 升级注意
+
+- 先升网关再下发/激活新知识包：旧网关 + 新知识包会被拒（`knowledge_package_incompatible`）。
+- 指标采集页的模板会填入路径示例、周期与 label 字段（如 `sink_group` / `sink_name`）。
+
 ## [0.33.15-alpha] - 2026-12-30
 
 ### 跟版

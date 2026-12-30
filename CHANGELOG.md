@@ -3,6 +3,24 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.35.0-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.102.0-alpha` → **`v0.103.0-alpha`**：支持部署模式 `[deployment] mode`
+  （`self` / `platform`），版本与自述面接口返回 `deployment_mode`。
+- `WEB_TAG` `v0.82.6-alpha` → **`v0.82.7-alpha`**：顶栏新增部署模式标识，移除自动刷新/手动刷新。
+
+### 新增
+
+- 新增 `GATEWAY_MODE`（`self` / `platform`，缺省 `self`）并渲染到网关配置 `[deployment] mode`；
+  中心 install-all 可在安装时按模式选择对应的 `WPARSE_PROJECT_INFRA_REPO`。
+
+### 升级注意
+
+- 部署模式是安装事实，升级 / 重渲不得随意改写；手工部署请在
+  `values/<系统名>/sys_value.yml` 显式设置 `GATEWAY_MODE`。
+
 ## [0.34.0-alpha] - 2026-12-30
 
 ### 跟版

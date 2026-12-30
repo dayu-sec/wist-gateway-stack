@@ -123,6 +123,26 @@
 > 为什么不用标准 `514`：容器里 wparse 以 `999` 运行、绑不了 <1024，宿主 `514` 也常被 rsyslog 占用、rootless Docker 更发布不了特权端口。设备只能发 `514` 时，在 `values/value.yml` 把对应宿主端口改成 `514`（容器内仍 `1514`；要求宿主端口空闲、daemon 能绑）。
 > 其余常见替代口：`5514`、`5140`（避冲突时用），`6514/tcp` 是 syslog over TLS（非裸 TCP）。
 
+## 部署模式（Gateway 多模式）
+
+Gateway 支持两种部署模式（自建模式 / 平台模式），**安装时确定**，写入网关配置文件 `configs/gateway/wist-gateway.toml` 的
+`[deployment] mode`：
+
+| 模式 | 值 | 管理方 | wparse infra 仓库 |
+|---|---|---|---|
+| 平台模式 | `platform` | 运营平台 | Center 的 `PLATFORM_INFRA_REPO_URL`（未配则回落 `WP_INFRA_REPO_URL`） |
+| 自建模式 | `self`（默认） | 客户 | Center 的 `WP_INFRA_REPO_URL` |
+
+安装方式：
+
+- 中心脚本安装：`curl ... /api/v1/gateway/install-all?... | bash`；可在运行时加 `GATEWAY_MODE=platform bash`
+  （或给 URL 加 `&mode=platform`，即平台模式），脚本把 `GATEWAY_MODE` 与对应的 `WPARSE_PROJECT_INFRA_REPO`
+  写进 `values/wist-gateway-stack/sys_value.yml`，再由 `gops sys localize` 渲染进配置；
+- 手工部署：在 `values/<系统名>/sys_value.yml` 里显式设置 `GATEWAY_MODE: platform|self` 后再 localize。
+
+模式是安装事实，升级 / 重渲不应改变它；中心发布页的 `wparse-infra`（自建）与
+`wparse-infra-platform`（平台模式）分别对应两种模式的 infra 仓库。
+
 ## 规则发布（WarpStation / Center）
 
 数据面支持由 `wist-center-stack` 的 WarpStation 做规则维护、版本化与发布：

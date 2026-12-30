@@ -44,6 +44,13 @@ tls_key_file = "identity/private/admin-tls.key.pem"
 admin_api_token = "${SEC_ADMIN_TOKEN}"
 victoria_metrics_url = "{{victoria_metrics_url}}"
 
+# 部署模式（安装时决定，写入配置文件后作为网关自身的部署属性）：
+#   platform = 平台模式（由运营平台负责管理）
+#   self  = 自建模式（由客户负责管理）
+# 由 values 的 GATEWAY_MODE 渲染；中心 install-all 命令可在安装时用 GATEWAY_MODE=platform/self 指定。
+[deployment]
+mode = "{{gateway_mode}}"
+
 [agent]
 # agent CA：给 agent 签**客户端证书**（mTLS）。声明了它，注册/续期时网关就会用 agent 交的 CSR 签证书；
 # 也是「换库/丢库后 agent 自动重建登记」的前提。两个文件由 scripts/init-gateway.sh 生成（同给或同缺）。

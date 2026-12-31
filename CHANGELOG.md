@@ -3,6 +3,18 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.36.1-alpha] - 2026-12-31
+
+### 跟版
+
+- `WPARSE_TAG` `0.44.0-alpha` → **`0.44.1-alpha`**：上游修复 VictoriaMetrics 指标标签名含
+  连字符导致记录被丢弃（`wist-gw_id` 归一化为 `wist_gw_id`）；`sys/data-plane/` 配置无需变更。
+
+### 升级注意
+
+- 升级后在栈根执行 `gops sys localize` 把新的 `WPARSE_TAG` 写进 `.env`，再 `gops run start`
+  重建数据面容器。
+
 ## [0.36.0-alpha] - 2026-12-31
 
 ### 新增

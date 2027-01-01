@@ -26,7 +26,7 @@ system:
 
   # 镜像 tag：网关与前端各自独立发版，tag 分开；需要钉版本时改这里
   - name: GATEWAY_TAG
-    value: v0.104.1-alpha
+    value: v0.105.0-alpha
   # 网关部署模式（安装时决定，写入 configs/gateway/wist-gateway.toml 的 [deployment] mode）：
   #   platform = 平台模式（由运营平台负责管理）
   #   self  = 自建模式（由客户负责管理）

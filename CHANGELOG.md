@@ -3,6 +3,15 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.38.0-alpha] - 2027-01-02
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.104.1-alpha` → **`v0.105.0-alpha`**：新增 gateway-plane 环回端点
+  `POST /api/v1/gateway/agents/{agent_id}/fact-refresh`，复用 agentd 的 `refresh_facts`
+  让 Agent 立即重采并上送一帧发现快照；供中心指令 `gateway.agent-fact-refresh` 使用
+  （需配套 `wist-gwlinkd` ≥ 0.38.0-alpha）。
+
 ## [0.37.1-alpha] - 2027-01-01
 
 ### 跟版

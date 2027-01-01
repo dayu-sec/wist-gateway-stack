@@ -3,6 +3,24 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.37.0-alpha] - 2027-01-01
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.103.1-alpha` → **`v0.104.0-alpha`**：知识库模式表下发支持
+  `server-software.toml` v4 产品层（`products[]` 产品 id / 分类 / 匹配 pattern）。
+- `WEB_TAG` `v0.82.8-alpha` → **`v0.82.9-alpha`**：发现快照页新增「立即触发（N 台）」按钮，
+  批量下发 `refresh_facts`，让 Agent 重采后立即上送一帧发现快照。
+- `KNOWLEDGE_PATH` `v1.1.0-alpha/wist-knowledge-1.1.0-alpha.tar.gz` →
+  **`v1.4.0-alpha/wist-knowledge-1.4.0-alpha.tar.gz`**：知识库 1.4.0 的
+  `server-software.toml` 升级为产品层（144 个产品），要求 `wist-gateway >=0.104.0`。
+
+### 升级注意
+
+- 先升级网关到 `v0.104.0-alpha`，再上传/激活知识库 1.4.0；旧网关无法解析产品层格式。
+- 软件清单上报 `package.product_id` / `package.category` 需要 agentd ≥ 0.93.0，并与
+  新网关 + 知识库 1.4.0 一起生效。
+
 ## [0.36.1-alpha] - 2026-12-31
 
 ### 跟版

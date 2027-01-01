@@ -6,11 +6,11 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.103.1-alpha
+  value: v0.104.0-alpha
 - name: GATEWAY_MODE
   value: self
 - name: WEB_TAG
-  value: v0.82.8-alpha
+  value: v0.82.9-alpha
 - name: VM_TAG
   value: v1.154.0
 - name: WPARSE_TAG
@@ -78,7 +78,7 @@ system:
 - name: ARTIFACT_HOME
   value: https://github-1347593047.cos.ap-hongkong.myqcloud.com/wist-knowledge
 - name: KNOWLEDGE_PATH
-  value: v1.1.0-alpha/wist-knowledge-1.1.0-alpha.tar.gz
+  value: v1.4.0-alpha/wist-knowledge-1.4.0-alpha.tar.gz
 - name: KNOWLEDGE_ALLOWED_MATURITY
   value: stable,unknown
 - name: ALLOWED_SOURCE_ROOTS

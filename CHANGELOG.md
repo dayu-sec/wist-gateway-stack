@@ -3,6 +3,15 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.37.1-alpha] - 2027-01-01
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.104.0-alpha` → **`v0.104.1-alpha`**：发现快照管理视图新增 `registered`
+  字段，区分仍在注册表的 Agent 与只剩历史设置行的 Agent。
+- `WEB_TAG` `v0.82.9-alpha` → **`v0.82.10-alpha`**：「立即触发」只向已注册 Agent 下发
+  `refresh_facts`，跳过历史未注册行；404 `agent_not_found` 不再误报成网关旧构建。
+
 ## [0.37.0-alpha] - 2027-01-01
 
 ### 跟版

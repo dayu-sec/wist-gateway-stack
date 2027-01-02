@@ -26,7 +26,7 @@ system:
 
   # 镜像 tag：网关与前端各自独立发版，tag 分开；需要钉版本时改这里
   - name: GATEWAY_TAG
-    value: v0.105.0-alpha
+    value: v0.106.0-alpha
   # 网关部署模式（安装时决定，写入 configs/gateway/wist-gateway.toml 的 [deployment] mode）：
   #   platform = 平台模式（由运营平台负责管理）
   #   self  = 自建模式（由客户负责管理）
@@ -34,7 +34,7 @@ system:
   - name: GATEWAY_MODE
     value: self
   - name: WEB_TAG
-    value: v0.82.11-alpha
+    value: v0.83.0-alpha
   # 观测镜像：直接用上游官方 victoriametrics/victoria-metrics（compose 里 image 就是它）
   - name: VM_TAG
     value: v1.154.0
@@ -73,6 +73,12 @@ system:
     value: 9000
   - name: WPARSE_TLS_PORT
     value: 9443
+  # Agent 数据面上送目标（网关派生的上送地址）：**由配置决定，不入库** ——
+  # 网关重启/重建后直接按配置重建同一个目标（没有一份会与配置漂移的库内副本）。
+  #   · AGENT_UPLINK_PORT：数据面入口端口（渲染 `[server] agent_uplink_port`）。
+  #     默认 9000（= WPARSE_PORT，明文过渡入口 tcp_1）；机队切到 TLS 入口后设成 9443（= WPARSE_TLS_PORT）。
+  - name: AGENT_UPLINK_PORT
+    value: 9000
   # syslog 采集入口（裸 syslog，不走 agent 信封）：设备/中间件直接往这里发 RFC3164/5424。
   # 容器内 source `syslog_tcp_1` / `syslog_udp_1` 固定绑 1514（TCP / UDP 同号、互不冲突）；
   # 这两个只改**宿主**端口。标准口是 514，但宿主 514 常被 rsyslog 占用、rootless Docker

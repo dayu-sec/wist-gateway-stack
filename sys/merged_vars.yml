@@ -6,11 +6,11 @@ system:
 - name: VM_SPC
   value: quay.io/victoriametrics
 - name: GATEWAY_TAG
-  value: v0.105.0-alpha
+  value: v0.106.0-alpha
 - name: GATEWAY_MODE
   value: self
 - name: WEB_TAG
-  value: v0.82.11-alpha
+  value: v0.83.0-alpha
 - name: VM_TAG
   value: v1.154.0
 - name: WPARSE_TAG
@@ -29,6 +29,8 @@ system:
   value: 9000
 - name: WPARSE_TLS_PORT
   value: 9443
+- name: AGENT_UPLINK_PORT
+  value: 9000
 - name: WPARSE_SYSLOG_TCP_PORT
   value: 1514
 - name: WPARSE_SYSLOG_UDP_PORT

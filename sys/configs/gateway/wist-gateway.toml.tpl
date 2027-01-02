@@ -43,6 +43,11 @@ tls_cert_file = "identity/public/admin-tls.crt.pem"
 tls_key_file = "identity/private/admin-tls.key.pem"
 admin_api_token = "${SEC_ADMIN_TOKEN}"
 victoria_metrics_url = "{{victoria_metrics_url}}"
+# Agent 数据面上送目标（网关派生的「数据面在哪」）：**由配置决定，不入库** ——
+# 网关重启/重建后直接按这一项重建同一个目标。
+#   agent_uplink_port  数据面入口端口（栈变量 AGENT_UPLINK_PORT，缺省 9000）。
+# 是否上送只看该 Agent 有没有生效工作（无部署级开关）。
+agent_uplink_port = {{agent_uplink_port}}
 
 # 部署模式（安装时决定，写入配置文件后作为网关自身的部署属性）：
 #   platform = 平台模式（由运营平台负责管理）

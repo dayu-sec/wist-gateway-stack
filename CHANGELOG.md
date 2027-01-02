@@ -3,6 +3,27 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.39.0-alpha] - 2027-01-03
+
+### 新增
+
+- 新增变量 `AGENT_UPLINK_PORT`（缺省 `9000`），渲染到网关 `[server] agent_uplink_port`：
+  Agent 数据面上送目标端口由部署配置决定（机队切到 TLS 入口可设 `9443`），重启网关即生效，
+  `agentd` 下一个上报周期（≤30s）自动切换。
+
+### 跟版
+
+- `GATEWAY_TAG` `v0.105.0-alpha` → **`v0.106.0-alpha`**：上送目标改为部署配置派生，
+  下线管理面上送写接口（`POST /api/v1/admin/agent/uplink`）与 `agent_uplink` 表（迁移 0062），
+  取消部署级上送开关。
+- `WEB_TAG` `v0.82.11-alpha` → **`v0.83.0-alpha`**：节点配置页只读展示上送地址与改配置指引
+  （同主机只显端口），移除上送设置表单；知识库读取失败时透出底层原因。
+
+### 升级注意
+
+- 以前在管理面录入过上送地址/开关的站点，升级后回到配置派生值；需要指定上送端口请改
+  `values/*/sys_value.yml` 的 `AGENT_UPLINK_PORT`。
+
 ## [0.38.1-alpha] - 2027-01-02
 
 ### 跟版

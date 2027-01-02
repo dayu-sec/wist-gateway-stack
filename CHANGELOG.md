@@ -3,6 +3,13 @@
 本文件记录 `wist-gateway-stack` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.38.1-alpha] - 2027-01-02
+
+### 跟版
+
+- `WEB_TAG` `v0.82.10-alpha` → **`v0.82.11-alpha`**：暴露面调查结果与外部地址文案统一
+  「可达」→「可访问」；「发现快照」页「立即触发」不再把未注册 Agent 的历史行计入待应用。
+
 ## [0.38.0-alpha] - 2027-01-02
 
 ### 跟版

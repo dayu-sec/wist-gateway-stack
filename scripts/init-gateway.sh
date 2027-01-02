@@ -47,6 +47,7 @@
 #                       相对 = 相对网关的 [data_plane] work_dir（`/data-plane`）；缺省 data/out_dat。
 #                       必须与数据面 sink 的落点一致（alpha 通道：out_dat，sink 不写 base）。
 #   GATEWAY_MODE        部署模式：platform（平台模式，运营平台管理）/ self（自建模式，客户管理）。
+#   AGENT_UPLINK_PORT  上送目标端口（写进 value.json 供渲染）。
 #                       安装时决定，写进 value.json → 模板渲染 [deployment] mode；缺省 self。
 #   CERT_DAYS           叶证书有效期天数（默认 397）
 #   CA_DAYS             CA 有效期天数（默认 3650）
@@ -180,6 +181,20 @@ case "${MODE_VALUE}" in
     exit 2
     ;;
 esac
+# 上送目标（网关派生的「数据面在哪」）：**由配置决定、不入库**。
+# AGENT_UPLINK_PORT：数据面入口端口（与 WPARSE_PORT / WPARSE_TLS_PORT 对应）；写错就地失败，
+# 不拖到网关装载才报。
+UPLINK_PORT="${AGENT_UPLINK_PORT:-9000}"
+case "${UPLINK_PORT}" in
+  ''|*[!0-9]*)
+    echo "AGENT_UPLINK_PORT 必须是 1..65535 的整数：'${UPLINK_PORT}'" >&2
+    exit 2
+    ;;
+esac
+if (( UPLINK_PORT < 1 || UPLINK_PORT > 65535 )); then
+  echo "AGENT_UPLINK_PORT 必须是 1..65535 的整数：'${UPLINK_PORT}'" >&2
+  exit 2
+fi
 
 command -v openssl >/dev/null 2>&1 || { echo "缺少 openssl，无法生成密钥/证书" >&2; exit 1; }
 # python3 也是硬依赖（admin token / 值文件都用它）：早说清楚，别等到第 226 行才以 127 死掉。
@@ -519,7 +534,8 @@ if [[ ! -f "$VALUE_JSON" ]]; then
   "investigation_report_dir": "${REPORT_DIR_VALUE}",
   "knowledge_allowed_maturity": ${MATURITY_JSON},
   "allowed_source_roots": ${ROOTS_JSON},
-  "gateway_mode": "${MODE_VALUE}"
+  "gateway_mode": "${MODE_VALUE}",
+  "agent_uplink_port": ${UPLINK_PORT}
 }
 EOF
   chmod 600 "$VALUE_JSON"
@@ -529,10 +545,10 @@ else
     echo "需要 python3 才能更新 ${VALUE_JSON}" >&2
     exit 1
   }
-  python3 - "$VALUE_JSON" "$VM_URL" "$domain" "$REPORT_DIR_VALUE" "$MATURITY_TOML" "$ROOTS_TOML" "$MODE_VALUE" <<'PY'
+  python3 - "$VALUE_JSON" "$VM_URL" "$domain" "$REPORT_DIR_VALUE" "$MATURITY_TOML" "$ROOTS_TOML" "$MODE_VALUE" "$UPLINK_PORT" <<'PY'
 import json, os, sys, tempfile
 
-path, vm_url, domain, report_dir, maturity, roots, mode = (
+path, vm_url, domain, report_dir, maturity, roots, mode, uplink_port = (
     sys.argv[1],
     sys.argv[2],
     sys.argv[3].strip(),
@@ -540,6 +556,7 @@ path, vm_url, domain, report_dir, maturity, roots, mode = (
     sys.argv[5].strip(),
     sys.argv[6].strip(),
     sys.argv[7].strip(),
+    int(sys.argv[8]),
 )
 with open(path) as handle:
     value = json.load(handle)
@@ -564,6 +581,12 @@ if roots and value.get("allowed_source_roots") != roots:
 # 部署模式同样是派生值（安装时决定，随变量渲染）：每轮对齐，避免升级/重渲后漂移。
 if mode and value.get("gateway_mode") != mode:
     value["gateway_mode"] = mode
+    changed = True
+# 上送目标（端口）同样是派生值：每轮对齐，避免升级/重渲后漂移。
+# （旧版本写过的 `agent_uplink_enabled` 已无对应配置项，顺手清掉。）
+value.pop("agent_uplink_enabled", None)
+if value.get("agent_uplink_port") != uplink_port:
+    value["agent_uplink_port"] = uplink_port
     changed = True
 # public_base_url 同样是**派生值**（host = WEB_DOMAIN）：显式给了 WEB_DOMAIN 就对齐。
 # 以前只在新建时写，域名一改就永远停在旧值 —— 典型症状是脚本拿着 `gw.example.com`

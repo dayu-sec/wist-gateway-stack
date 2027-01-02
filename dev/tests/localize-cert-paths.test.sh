@@ -261,6 +261,25 @@ chk "web 换域名 exit 0" "0" "${rc}"
 chk "web 证书已重签" "1" "$([[ "${before}" != "$(sha "${WCRT}")" ]] && echo 1 || echo 0)"
 has "DNS:other.example.test" "$(san_text "${WCRT}")" "web 新 SAN 含新域名"
 
+echo "== 10) 上送目标（AGENT_UPLINK_PORT）渲染值 =="
+U="${TMP}/uplink"
+mk_stack "${U}"
+json_get() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]))' "$1" "$2"; }
+UV="${U}/configs/gateway/wist-gateway.value.json"
+( cd "${U}" && env -i HOME="${HOME}" PATH="${MIN_PATH}" WEB_DOMAIN="gw.example.test" \
+    AGENT_UPLINK_PORT=9443 \
+    bash ./scripts/init-gateway.sh configs/gateway >/dev/null 2>&1 ); rc=$?
+chk "上送渲染值：首跑 exit 0" "0" "${rc}"
+chk "value.json 记录上送端口 9443" "9443" "$(json_get "${UV}" agent_uplink_port)"
+( cd "${U}" && env -i HOME="${HOME}" PATH="${MIN_PATH}" WEB_DOMAIN="gw.example.test" \
+    bash ./scripts/init-gateway.sh configs/gateway >/dev/null 2>&1 ); rc=$?
+chk "上送渲染值：无变量重跑 exit 0" "0" "${rc}"
+chk "无变量 → 默认端口 9000" "9000" "$(json_get "${UV}" agent_uplink_port)"
+( cd "${U}" && env -i HOME="${HOME}" PATH="${MIN_PATH}" WEB_DOMAIN="gw.example.test" \
+    AGENT_UPLINK_PORT=0 bash ./scripts/init-gateway.sh configs/gateway >"${TMP}/uplink-bad-port.out" 2>&1 ); rc=$?
+chk "端口 0 → exit 2" "2" "${rc}"
+has "AGENT_UPLINK_PORT" "$(cat "${TMP}/uplink-bad-port.out")" "报错提到 AGENT_UPLINK_PORT"
+
 echo
 if [[ "${fail}" == "0" ]]; then
   echo "全部通过"
